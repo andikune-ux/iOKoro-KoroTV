@@ -103,7 +103,7 @@ class MainActivity : Activity() {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.dp(22), ui.dp(18), ui.dp(22), ui.dp(24)) }
-        val contentWidth = if (ui.widthDp > 1280) ui.dp(1280) else ViewGroup.LayoutParams.MATCH_PARENT
+        val contentWidth = if (ui.widthDp > 1280) ui.contentWidthDp else ViewGroup.LayoutParams.MATCH_PARENT
         scroll.addView(content, FrameLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
@@ -330,16 +330,38 @@ class MainActivity : Activity() {
             if (removable) playQueueItem(database.getQueue(), database.getQueue().indexOfFirst { it.position == item.position })
             else resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)))
         }
-        card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+        if (ui.isCompactPhone) {
+            card.addView(details, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        } else {
+            card.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         if (removable) {
-            val ordering = LinearLayout(this).apply { orientation = if (ui.isCompactPhone) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+            val ordering = LinearLayout(this).apply {
+                orientation = if (ui.isCompactPhone) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            }
             ordering.addView(actionButton("NAIK") { database.moveQueue(item.position, -1); showQueue() })
             ordering.addView(actionButton("TURUN") { database.moveQueue(item.position, 1); showQueue() })
-            card.addView(ordering)
-            card.addView(actionButton("HAPUS") { database.removeFromQueue(item.position); showQueue() })
+            actions.addView(ordering)
+            actions.addView(actionButton("HAPUS") { database.removeFromQueue(item.position); showQueue() })
         }
-        if (favorite) card.addView(actionButton("HAPUS") { database.removeFavorite(item.videoId); showFavorites() })
-        if (history) card.addView(actionButton("HAPUS") { database.removeHistory(item.videoId); showHome() })
+        if (favorite) actions.addView(actionButton("HAPUS") { database.removeFavorite(item.videoId); showFavorites() })
+        if (history) actions.addView(actionButton("HAPUS") { database.removeHistory(item.videoId); showHome() })
+        if (actions.childCount > 0) {
+            if (ui.isCompactPhone) {
+                val actionScroll = HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+                }
+                actionScroll.addView(actions)
+                card.addView(actionScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(52)))
+            } else {
+                card.addView(actions)
+            }
+        }
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.dp(8))
         content.addView(card, lp)
