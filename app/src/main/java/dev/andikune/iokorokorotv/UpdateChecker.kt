@@ -29,7 +29,7 @@ class UpdateChecker(private val activity: Activity) {
             val result = runCatching { fetchLatestRelease() }
             prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
             mainHandler.post {
-                if (activity.isFinishing || activity.isDestroyed) return@post
+                if (activity.isFinishing) return@post
                 result.onSuccess { release ->
                     val current = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "0"
                     if (compareVersions(release.version, current) > 0) {
