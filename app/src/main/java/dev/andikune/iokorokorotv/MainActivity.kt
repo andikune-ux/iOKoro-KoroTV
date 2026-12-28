@@ -220,15 +220,23 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(16))
-            setBackgroundDrawable(focusBackground(KoroTheme.surface, 18))
+            setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 18))
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
             contentDescription = "Putar ${item.title}"
             setOnClickListener { resolveAndPlay(item) }
         }
-        card.addView(label(item.title, 16, Color.WHITE, true))
-        card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, KoroTheme.textSecondary, false))
+        card.addView(label(item.title, 17, KoroTheme.textPrimary, true).apply { maxLines = 2 })
+        val matchLabel = TextView(this).apply {
+            text = item.matchType.name.replace('_', ' ')
+            textSize = ui.sp(10f)
+            setTextColor(Color.rgb(221, 210, 255))
+            setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+            setBackgroundDrawable(rounded(Color.rgb(61, 43, 96), 20))
+        }
+        card.addView(matchLabel, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(7) })
+        card.addView(label(item.channelName, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(10)) })
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val playAction = actionButton("PUTAR") { resolveAndPlay(item) }.apply { minWidth = 96 }
         actions.addView(playAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
@@ -258,7 +266,7 @@ class MainActivity : Activity() {
         actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
         card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, 0, 0, ui.dp(10))
+        lp.setMargins(0, 0, 0, ui.dp(12))
         parent.addView(card, lp)
     }
 
@@ -334,7 +342,7 @@ class MainActivity : Activity() {
     private fun addStoredItem(item: QueueItem, history: Boolean, removable: Boolean = false, favorite: Boolean = false) {
         val card = LinearLayout(this).apply {
             orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
+            setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -344,8 +352,8 @@ class MainActivity : Activity() {
             setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
             setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 10))
         }
-        details.addView(label(item.title, 15, Color.WHITE, true))
-        details.addView(label(item.channel, 12, KoroTheme.textSecondary, false))
+        details.addView(label(item.title, 16, KoroTheme.textPrimary, true).apply { maxLines = 2 })
+        details.addView(label(item.channel, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(3), 0, 0) })
         details.setOnClickListener {
             if (removable) playQueueItem(database.getQueue(), database.getQueue().indexOfFirst { it.position == item.position })
             else resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)))
@@ -383,7 +391,7 @@ class MainActivity : Activity() {
             }
         }
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, 0, 0, ui.dp(8))
+        lp.setMargins(0, 0, 0, ui.dp(10))
         content.addView(card, lp)
     }
 
