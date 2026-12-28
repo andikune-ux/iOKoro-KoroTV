@@ -8,12 +8,15 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.content.Intent
+import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
+    private val karaokeProvider = dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider()
     private val backgroundColor = Color.rgb(13, 14, 43)
     private val accent = Color.rgb(133, 61, 255)
     private lateinit var content: LinearLayout
@@ -104,7 +107,7 @@ class MainActivity : Activity() {
         horizontal.addView(row)
         content.addView(horizontal)
         addSectionTitle("Lagu Terbaru")
-        addEmptyCard("Hasil YouTube yang terverifikasi sebagai konten karaoke akan ditampilkan di sini.")
+        addEmptyCard("Hasil karaoke akan ditampilkan di sini.")
         addSectionTitle("Terakhir Diputar")
         addEmptyCard("Belum ada riwayat pemutaran.")
     }
@@ -122,7 +125,59 @@ class MainActivity : Activity() {
             background = rounded(0xFF24244F.toInt(), 14)
         }
         content.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, 58)
-        addEmptyCard("Pencarian YouTube akan dihubungkan melalui adapter karaoke setelah audit kompatibilitas resolver.")
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val searchButton = Button(this).apply {
+            text = "CARI KARAOKE"
+            isFocusable = true
+            setOnClickListener {
+                val query = input.text?.toString().orEmpty().trim()
+                if (query.isNotEmpty()) {
+                    results.removeAllViews()
+                    results.addView(label("Mencari lagu karaoke…", 15, Color.WHITE, false))
+                    karaokeProvider.search(query) { response ->
+                        runOnUiThread {
+                            results.removeAllViews()
+                            response.onSuccess { items ->
+                                if (items.isEmpty()) {
+                                    results.addView(label("Tidak ditemukan hasil yang cocok dengan kategori karaoke.", 15, Color.WHITE, false))
+                                } else items.forEach { item ->
+                                    val row = label(
+                                        "${item.title}\\n${item.channelName} • ${item.matchType.name.replace('_', ' ')}",
+                                        16, Color.WHITE, true
+                                    ).apply {
+                                        setPadding(16, 14, 16, 14)
+                                        background = rounded(0xFF24244F.toInt(), 14)
+                                        isFocusable = true
+                                        isClickable = true
+                                        setOnClickListener {
+                                            results.addView(label("Menyiapkan stream: ${item.title}", 14, Color.WHITE, false))
+                                            karaokeProvider.resolve(item.videoId) { resolved ->
+                                                runOnUiThread {
+                                                    resolved.onSuccess { stream ->
+                                                        startActivity(
+                                                            Intent(this@MainActivity, PlayerActivity::class.java)
+                                                                .putExtra(PlayerActivity.EXTRA_MEDIA_URL, stream.streamUrl)
+                                                                .putExtra(PlayerActivity.EXTRA_TITLE, stream.title)
+                                                        )
+                                                    }.onFailure { error ->
+                                                        results.addView(label(error.message ?: "Stream tidak dapat diputar.", 14, 0xFFFF9B9B.toInt(), false))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    results.addView(row, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                                }
+                            }.onFailure { error ->
+                                results.addView(label(error.message ?: "Pencarian gagal.", 15, 0xFFFF9B9B.toInt(), false))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        content.addView(searchButton, LinearLayout.LayoutParams.MATCH_PARENT, 54)
+        content.addView(results, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
     private fun showMessage(title: String, message: String) {
