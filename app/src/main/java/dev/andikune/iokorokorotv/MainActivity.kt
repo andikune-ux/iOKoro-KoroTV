@@ -178,7 +178,7 @@ class MainActivity : Activity() {
         parent.addView(card, lp)
     }
 
-    private fun resolveAndPlay(item: KaraokeSearchResult) {
+    private fun resolveAndPlay(item: KaraokeSearchResult, queueItems: List<QueueItem>? = null, queueIndex: Int = -1) {
         toast("Menyiapkan stream…")
         karaokeProvider.resolve(item.videoId) { resolved ->
             runOnUiThread {
@@ -187,10 +187,27 @@ class MainActivity : Activity() {
                     startActivity(Intent(this, PlayerActivity::class.java)
                         .putExtra(PlayerActivity.EXTRA_MEDIA_URL, stream.streamUrl)
                         .putExtra(PlayerActivity.EXTRA_TITLE, stream.title)
-                        .putExtra(PlayerActivity.EXTRA_VIDEO_ID, item.videoId))
+                        .putExtra(PlayerActivity.EXTRA_VIDEO_ID, item.videoId).apply {
+                            if (!queueItems.isNullOrEmpty() && queueIndex >= 0) {
+                                putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_IDS, ArrayList(queueItems.map { it.videoId }))
+                                putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_TITLES, ArrayList(queueItems.map { it.title }))
+                                putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_CHANNELS, ArrayList(queueItems.map { it.channel }))
+                                putExtra(PlayerActivity.EXTRA_QUEUE_INDEX, queueIndex)
+                            }
+                        })
                 }.onFailure { toast(it.message ?: "Stream tidak dapat diputar.") }
             }
         }
+    }
+
+    private fun playQueueItem(items: List<QueueItem>, index: Int) {
+        if (index !in items.indices) return
+        val item = items[index]
+        resolveAndPlay(
+            KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)),
+            items,
+            index
+        )
     }
 
     private fun showQueue() {
@@ -199,6 +216,7 @@ class MainActivity : Activity() {
         addSectionTitle("Antrian Pemutaran")
         val items = database.getQueue()
         if (items.isEmpty()) addEmptyCard("Antrian kosong. Tambahkan lagu dari menu Cari Lagu.")
+        else addActionCard("PUTAR SELURUH ANTRIAN") { playQueueItem(items, 0) }
         items.forEach { item ->
             addStoredItem(item, false, true)
         }
@@ -231,7 +249,10 @@ class MainActivity : Activity() {
         val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; isFocusable = true; isClickable = true }
         details.addView(label(item.title, 15, Color.WHITE, true))
         details.addView(label(item.channel, 12, 0xFFBDB9DA.toInt(), false))
-        details.setOnClickListener { resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title))) }
+        details.setOnClickListener {
+            if (removable) playQueueItem(database.getQueue(), database.getQueue().indexOfFirst { it.position == item.position })
+            else resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)))
+        }
         card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         if (removable) {
             val ordering = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
