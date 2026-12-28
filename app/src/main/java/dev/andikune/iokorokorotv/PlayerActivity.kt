@@ -40,6 +40,7 @@ class PlayerActivity : Activity() {
     private var userSeeking = false
     private val handler = Handler(Looper.getMainLooper())
     private val enterFullscreen = Runnable { setFullscreen(true) }
+    private val hideControlsRunnable = Runnable { if (fullscreen) hideControls() }
     private val progressTicker = object : Runnable {
         override fun run() {
             if (::playback.isInitialized && !userSeeking) {
@@ -117,7 +118,11 @@ class PlayerActivity : Activity() {
         root.addView(overlay, params)
         root.isFocusableInTouchMode = true
         root.requestFocus()
-        root.setOnTouchListener { _, _ -> registerActivity(); false }
+        root.setOnTouchListener { _, _ ->
+            if (fullscreen && !controlsVisible) showControls()
+            registerActivity()
+            false
+        }
         setContentView(root)
         registerActivity()
         queueIds = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS) ?: arrayListOf()
@@ -179,12 +184,18 @@ class PlayerActivity : Activity() {
 
     private fun registerActivity() {
         handler.removeCallbacks(enterFullscreen)
-        if (!fullscreen) handler.postDelayed(enterFullscreen, 30_000L)
-        if (fullscreen && !controlsVisible) showControls()
+        handler.removeCallbacks(hideControlsRunnable)
+        if (fullscreen) {
+            if (!controlsVisible) showControls()
+            handler.postDelayed(hideControlsRunnable, 5_000L)
+        } else {
+            handler.postDelayed(enterFullscreen, 30_000L)
+        }
     }
 
     private fun setFullscreen(enabled: Boolean) {
         fullscreen = enabled
+        handler.removeCallbacks(hideControlsRunnable)
         if (enabled) {
             window.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN)
             hideControls()
@@ -197,7 +208,11 @@ class PlayerActivity : Activity() {
     }
 
     private fun hideControls() { controlsVisible = false; overlay.visibility = View.GONE }
-    private fun showControls() { controlsVisible = true; overlay.visibility = View.VISIBLE }
+    private fun showControls() {
+        controlsVisible = true
+        overlay.visibility = View.VISIBLE
+        playButton.requestFocus()
+    }
 
     private fun formatTime(milliseconds: Long): String {
         val totalSeconds = milliseconds.coerceAtLeast(0L) / 1000L
@@ -206,14 +221,24 @@ class PlayerActivity : Activity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                togglePlayback()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                val focused = currentFocus
+                if (focused?.isClickable == true || focused is SeekBar) return super.onKeyDown(keyCode, event)
                 togglePlayback()
                 return true
             }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (fullscreen && !controlsVisible) showControls()
+                if (fullscreen && !controlsVisible) {
+                    showControls()
+                    registerActivity()
+                    return true
+                }
                 registerActivity()
-                return true
+                return super.onKeyDown(keyCode, event)
             }
             KeyEvent.KEYCODE_BACK -> {
                 if (fullscreen) { setFullscreen(false); return true }
@@ -225,6 +250,7 @@ class PlayerActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(enterFullscreen)
+        handler.removeCallbacks(hideControlsRunnable)
         handler.removeCallbacks(progressTicker)
         if (::playback.isInitialized) playback.release()
         if (::database.isInitialized) database.close()
