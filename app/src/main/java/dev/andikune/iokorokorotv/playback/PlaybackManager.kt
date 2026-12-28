@@ -24,4 +24,5 @@ class PlaybackManager(context: Context) {
     fun durationMs(): Long = engine.durationMs()
     fun positionMs(): Long = engine.positionMs()
     fun seekTo(positionMs: Long) = engine.seekTo(positionMs)
+    fun setOnCompletionListener(listener: (() -> Unit)?) = engine.setOnCompletionListener(listener)
 }
