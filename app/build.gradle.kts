@@ -3,6 +3,17 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val signingStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+val signingValues = listOf(signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword)
+val hasAnySigningValue = signingValues.any { !it.isNullOrBlank() }
+val hasAllSigningValues = signingValues.all { !it.isNullOrBlank() }
+if (hasAnySigningValue && !hasAllSigningValues) {
+    throw GradleException("Signing config tidak lengkap. Periksa ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, dan ANDROID_KEY_PASSWORD.")
+}
+
 android {
     namespace = "dev.andikune.iokorokorotv"
     compileSdk = 34
@@ -17,27 +28,43 @@ android {
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
 
+    if (hasAllSigningValues) {
+        signingConfigs {
+            create("releaseSigning") {
+                storeFile = file(signingStorePath!!)
+                storePassword = signingStorePassword!!
+                keyAlias = signingKeyAlias!!
+                keyPassword = signingKeyPassword!!
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlinOptions {
-        jvmTarget = "1.8"
-    }
+    kotlinOptions { jvmTarget = "1.8" }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasAllSigningValues) {
+                signingConfig = signingConfigs.getByName("releaseSigning")
+            } else {
+                throw GradleException("Release APK wajib ditandatangani. Sediakan Android signing environment.")
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        debug {
+            if (hasAllSigningValues) signingConfig = signingConfigs.getByName("releaseSigning")
         }
     }
     lint {
         abortOnError = true
         checkReleaseBuilds = true
     }
-    testOptions {
-        unitTests.isReturnDefaultValues = true
-    }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {
