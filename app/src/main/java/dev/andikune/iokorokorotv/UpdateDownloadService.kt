@@ -118,23 +118,28 @@ class UpdateDownloadService : Service() {
                 stopForeground(false)
                 stopSelf(startId)
             }
-        }.apply { name = "iOKoro-UpdateDownload"; start() }
+        }.apply { setName("iOKoro-UpdateDownload"); start() }
         return START_STICKY
     }
 
-    private fun publishState(state: String, version: String? = null, name: String? = null, downloaded: Long = 0, total: Long = 0, percent: Int = 0, speed: Float = 0f, eta: Long = -1, message: String) {
+    private fun publishState(state: String, version: String? = null, name: String? = null, downloaded: Long = -1, total: Long = -1, percent: Int = -1, speed: Float = -1f, eta: Long = -2, message: String) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val editor = prefs.edit().putString(KEY_STATE, state).putLong(KEY_DOWNLOADED, downloaded)
-            .putLong(KEY_TOTAL, total).putInt(KEY_PERCENT, percent).putFloat(KEY_SPEED, speed)
-            .putLong(KEY_ETA, eta).putString(KEY_MESSAGE, message).putLong(KEY_UPDATED, System.currentTimeMillis())
+        val actualDownloaded = if (downloaded >= 0L) downloaded else prefs.getLong(KEY_DOWNLOADED, 0L)
+        val actualTotal = if (total >= 0L) total else prefs.getLong(KEY_TOTAL, 0L)
+        val actualPercent = if (percent >= 0) percent else prefs.getInt(KEY_PERCENT, 0)
+        val actualSpeed = if (speed >= 0f) speed else prefs.getFloat(KEY_SPEED, 0f)
+        val actualEta = if (eta != -2L) eta else prefs.getLong(KEY_ETA, -1L)
+        val editor = prefs.edit().putString(KEY_STATE, state).putLong(KEY_DOWNLOADED, actualDownloaded)
+            .putLong(KEY_TOTAL, actualTotal).putInt(KEY_PERCENT, actualPercent).putFloat(KEY_SPEED, actualSpeed)
+            .putLong(KEY_ETA, actualEta).putString(KEY_MESSAGE, message).putLong(KEY_UPDATED, System.currentTimeMillis())
         if (version != null) editor.putString(KEY_VERSION, version)
         if (name != null) editor.putString(KEY_NAME, name)
         editor.apply()
         val intent = Intent(ACTION_PROGRESS).setPackage(packageName).apply {
             putExtra(EXTRA_STATE, state); putExtra(EXTRA_VERSION, version ?: prefs.getString(KEY_VERSION, ""))
             putExtra(EXTRA_NAME, name ?: prefs.getString(KEY_NAME, ""))
-            putExtra(EXTRA_DOWNLOADED, downloaded); putExtra(EXTRA_TOTAL, total); putExtra(EXTRA_PERCENT, percent)
-            putExtra(EXTRA_SPEED, speed); putExtra(EXTRA_ETA, eta); putExtra(EXTRA_MESSAGE, message)
+            putExtra(EXTRA_DOWNLOADED, actualDownloaded); putExtra(EXTRA_TOTAL, actualTotal); putExtra(EXTRA_PERCENT, actualPercent)
+            putExtra(EXTRA_SPEED, actualSpeed); putExtra(EXTRA_ETA, actualEta); putExtra(EXTRA_MESSAGE, message)
         }
         sendBroadcast(intent)
     }
