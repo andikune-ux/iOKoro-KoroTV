@@ -269,7 +269,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(14, 10, 14, 10); setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
         }
-        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; isFocusable = true; isClickable = true }
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            setPadding(8, 8, 8, 8)
+            setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 10))
+        }
         details.addView(label(item.title, 15, Color.WHITE, true))
         details.addView(label(item.channel, 12, 0xFFBDB9DA.toInt(), false))
         details.setOnClickListener {
