@@ -6,6 +6,7 @@
     <application
         android:allowBackup="true"
         android:label="iOKoro-KoroTV"
+        android:banner="@drawable/tv_banner"
         android:theme="@android:style/Theme.Holo.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity android:name=".PlayerActivity" android:screenOrientation="landscape" android:exported="false" />
