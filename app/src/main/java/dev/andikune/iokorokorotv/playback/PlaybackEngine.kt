@@ -10,4 +10,7 @@ interface PlaybackEngine {
     fun stop()
     fun release()
     fun isPlaying(): Boolean
+    fun durationMs(): Long
+    fun positionMs(): Long
+    fun seekTo(positionMs: Long)
 }
