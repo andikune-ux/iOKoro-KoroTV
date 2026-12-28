@@ -8,7 +8,6 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request as ExtractorRequest
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import java.util.concurrent.Executors
 
 data class ResolvedKaraokeStream(
@@ -88,7 +87,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 terms.forEach { term ->
                     val handler = service.searchQHFactory.fromQuery(
                         term,
-                        listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
+                        emptyList(),
                         ""
                     )
                     val extractor = service.getSearchExtractor(handler)
