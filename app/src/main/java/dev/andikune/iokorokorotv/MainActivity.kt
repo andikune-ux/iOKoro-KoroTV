@@ -146,14 +146,28 @@ class MainActivity : Activity() {
         if (activityDestroyed || isFinishing) return
         val previousState = downloadCurrentState
         downloadCurrentState = state
-        if (state == UpdateDownloadService.STATE_DOWNLOADING && previousState != UpdateDownloadService.STATE_DOWNLOADING && previousState != UpdateDownloadService.STATE_PAUSED) {
+        if (state == UpdateDownloadService.STATE_DOWNLOADING &&
+            previousState != UpdateDownloadService.STATE_DOWNLOADING &&
+            previousState != UpdateDownloadService.STATE_PAUSED) {
             downloadPopupDismissed = false
         }
+        if ((state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED) &&
+            previousState != state) {
+            downloadPopupDismissed = false
+        }
+        val active = state == UpdateDownloadService.STATE_DOWNLOADING || state == UpdateDownloadService.STATE_PAUSED
+        if (downloadDialog == null && !downloadPopupDismissed &&
+            (active || state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED)) {
+            createDownloadDialog()
+        }
+
+        // Apply values after dialog creation so restored progress is never reset to 0%.
         val safePercent = percent.coerceIn(0, 100)
         downloadProgress?.progress = safePercent
         downloadPercent?.text = safePercent.toString() + "%"
         val totalText = if (total > 0L) formatDownloadSize(total) else "Belum diketahui"
-        val speedText = if (speed > 0f && state == UpdateDownloadService.STATE_DOWNLOADING) formatDownloadSize(speed.toLong()) + "/dtk" else "—"
+        val speedText = if (speed > 0f && state == UpdateDownloadService.STATE_DOWNLOADING)
+            formatDownloadSize(speed.toLong()) + "/dtk" else "—"
         val etaText = if (eta >= 0L && state == UpdateDownloadService.STATE_DOWNLOADING) formatDuration(eta) else "—"
         downloadDetails?.text = "Terunduh  " + formatDownloadSize(downloaded) + " / " + totalText +
             "\nKecepatan  " + speedText + "\nEstimasi  " + etaText
@@ -164,15 +178,10 @@ class MainActivity : Activity() {
             UpdateDownloadService.STATE_CANCELLED -> "UNDUHAN DIBATALKAN"
             else -> "SEDANG MENGUNDUH  •  " + message
         }
-        val active = state == UpdateDownloadService.STATE_DOWNLOADING || state == UpdateDownloadService.STATE_PAUSED
         downloadPauseButton?.text = if (state == UpdateDownloadService.STATE_PAUSED) "Lanjutkan" else "Jeda"
         downloadPauseButton?.visibility = if (active) View.VISIBLE else View.GONE
         downloadCancelButton?.visibility = if (active) View.VISIBLE else View.GONE
         downloadInstallButton?.visibility = if (state == UpdateDownloadService.STATE_COMPLETED) View.VISIBLE else View.GONE
-        if (downloadDialog == null && !downloadPopupDismissed &&
-            (active || state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED)) {
-            createDownloadDialog()
-        }
         downloadDialog?.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(560)),
             ViewGroup.LayoutParams.WRAP_CONTENT
