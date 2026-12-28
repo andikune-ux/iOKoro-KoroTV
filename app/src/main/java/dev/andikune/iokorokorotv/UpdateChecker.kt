@@ -2,8 +2,11 @@ package dev.andikune.iokorokorotv
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -83,9 +86,22 @@ class UpdateChecker(private val activity: Activity) {
             .setNegativeButton("Nanti", null)
             .setPositiveButton("Unduh APK") { _, _ ->
                 runCatching {
-                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.downloadUrl)))
+                    val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    val request = DownloadManager.Request(Uri.parse(release.downloadUrl)).apply {
+                        setTitle("iOKoro-KoroTV ${release.version}")
+                        setDescription("Mengunduh pembaruan aplikasi")
+                        setMimeType("application/vnd.android.package-archive")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalFilesDir(
+                            activity,
+                            Environment.DIRECTORY_DOWNLOADS,
+                            "iOKoro-KoroTV-${release.version}.apk"
+                        )
+                    }
+                    manager.enqueue(request)
+                    Toast.makeText(activity, "Unduhan dimulai. Buka notifikasi unduhan untuk memasang APK.", Toast.LENGTH_LONG).show()
                 }.onFailure {
-                    Toast.makeText(activity, "Tidak dapat membuka tautan unduhan.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, "Tidak dapat memulai unduhan: ${it.message ?: "kesalahan"}", Toast.LENGTH_LONG).show()
                 }
             }
             .show()
