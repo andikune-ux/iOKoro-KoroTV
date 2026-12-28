@@ -28,9 +28,9 @@ class PersistentPlayerPanel(
     private val titleLabel = TextView(context)
     private val channelLabel = TextView(context)
     private val statusLabel = TextView(context)
-    private val playButton: Button
-    private val surface: SurfaceView
-    private val placeholder: TextView
+    private lateinit var playButton: Button
+    private lateinit var surface: SurfaceView
+    private lateinit var placeholder: TextView
     private val handler = Handler(Looper.getMainLooper())
     private var released = false
 
