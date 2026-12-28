@@ -7,6 +7,7 @@
         android:label="iOKoro-KoroTV"
         android:theme="@android:style/Theme.Holo.NoActionBar"
         android:usesCleartextTraffic="false">
+        <activity android:name=".PlayerActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
