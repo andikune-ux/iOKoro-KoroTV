@@ -55,6 +55,7 @@ class MainActivity : Activity() {
         if (::content.isInitialized && activeSection == 2) showQueue()
         if (::content.isInitialized && activeSection == 3) showFavorites()
         if (::content.isInitialized && activeSection == 0) showHome()
+        if (::content.isInitialized && activeSection == 4) showSettings()
         if (::updateChecker.isInitialized) updateChecker.check()
     }
 
@@ -390,7 +391,11 @@ class MainActivity : Activity() {
                 val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 info.addView(label(apk.name, 13, KoroTheme.textPrimary, true).apply { maxLines = 2 })
                 info.addView(label(String.format("%.1f MB", apk.length() / (1024f * 1024f)), 11, KoroTheme.textSecondary, false))
-                row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                if (ui.isCompactPhone) {
+                    row.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                } else {
+                    row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                }
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 actions.addView(actionButton("↓") { updateChecker.install(apk) }.apply {
                     contentDescription = "Instal ${apk.name}"
