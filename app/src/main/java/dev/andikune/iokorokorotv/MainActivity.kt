@@ -82,7 +82,10 @@ class MainActivity : Activity() {
     }
 
     private fun showSection(index: Int) {
-        if (activeSection == 1 && index != 1) searchGeneration++
+        if (activeSection == 1 && index != 1) {
+            searchGeneration++
+            karaokeProvider.cancelSearch()
+        }
         activeSection = index
         navItems.forEachIndexed { i, view -> view.setBackgroundDrawable(rounded(if (i == index) accent else Color.TRANSPARENT, 18)) }
         when (index) {
