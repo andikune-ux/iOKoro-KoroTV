@@ -98,12 +98,14 @@ class UpdateDownloadService : Service() {
     @Suppress("DEPRECATION")
     private fun notification(message: String, progress: Int, ongoing: Boolean): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        val safeProgress = progress.coerceIn(0, 100)
+        val statusText = if (ongoing) "$message • $safeProgress%" else message
         builder.setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("iOKoro-KoroTV")
-            .setContentText(message)
+            .setContentText(statusText)
             .setOngoing(ongoing)
             .setOnlyAlertOnce(true)
-        if (ongoing && progress > 0) builder.setProgress(100, progress, false)
+            .setProgress(100, safeProgress, false)
         return builder.build()
     }
 
