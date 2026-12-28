@@ -40,6 +40,29 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
     }
 
     fun removeFromQueue(position: Long) { writableDatabase.delete("queue", "position=?", arrayOf(position.toString())) }
+
+    /** Moves an item one slot while preserving the queue's stable row positions. */
+    fun moveQueue(position: Long, direction: Int) {
+        if (direction != -1 && direction != 1) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val comparison = if (direction < 0) "<" else ">"
+            val ordering = if (direction < 0) "DESC" else "ASC"
+            val cursor = db.rawQuery(
+                "SELECT position FROM queue WHERE position $comparison ? ORDER BY position $ordering LIMIT 1",
+                arrayOf(position.toString())
+            )
+            val neighbor = try { if (cursor.moveToFirst()) cursor.getLong(0) else null } finally { cursor.close() }
+            if (neighbor != null) {
+                db.execSQL("UPDATE queue SET position=-1 WHERE position=?", arrayOf(position))
+                db.execSQL("UPDATE queue SET position=? WHERE position=?", arrayOf(position, neighbor))
+                db.execSQL("UPDATE queue SET position=? WHERE position=-1", arrayOf(neighbor))
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     fun clearQueue() { writableDatabase.delete("queue", null, null) }
 
     fun addFavorite(videoId: String, title: String, channel: String) {
@@ -63,5 +86,6 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
         values.put("play_count", count)
         db.insertWithOnConflict("history", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
+    fun removeHistory(videoId: String) { writableDatabase.delete("history", "video_id=?", arrayOf(videoId)) }
     fun clearHistory() { writableDatabase.delete("history", null, null) }
 }
