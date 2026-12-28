@@ -10,6 +10,7 @@ import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutorService
+import java.util.Locale
 
 data class ResolvedKaraokeStream(
     val streamUrl: String,
@@ -25,6 +26,7 @@ data class ResolvedKaraokeStream(
 class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     @Volatile private var initialized = false
+    private val searchCache = HashMap<String, Pair<Long, List<KaraokeSearchResult>>>()
 
     @Synchronized
     private fun initializeExtractor() {
@@ -75,6 +77,12 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
     }
 
     override fun search(query: String, callback: (Result<List<KaraokeSearchResult>>) -> Unit) {
+        val cacheKey = query.trim().toLowerCase(Locale.ROOT)
+        val cached = synchronized(searchCache) { searchCache[cacheKey] }
+        if (cached != null && System.currentTimeMillis() - cached.first < SEARCH_CACHE_TTL_MS) {
+            callback(Result.success(cached.second))
+            return
+        }
         val terms = KaraokeQuery.build(query)
         if (terms.isEmpty()) {
             callback(Result.success(emptyList()))
@@ -114,6 +122,9 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 }
                 found.values.toList()
             }
+            if (result.isSuccess) {
+                synchronized(searchCache) { searchCache[cacheKey] = System.currentTimeMillis() to result.getOrThrow() }
+            }
             callback(result)
         }
     }
@@ -141,6 +152,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
     fun shutdown() { executor.shutdownNow() }
 
     companion object {
+        private const val SEARCH_CACHE_TTL_MS = 5 * 60 * 1000L
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
     }
