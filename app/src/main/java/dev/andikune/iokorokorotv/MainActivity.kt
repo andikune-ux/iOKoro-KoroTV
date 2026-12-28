@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -163,6 +164,8 @@ class MainActivity : Activity() {
         val performSearch: () -> Unit = {
             val query = input.text?.toString().orEmpty().trim()
             if (query.isNotEmpty()) {
+                (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                    ?.hideSoftInputFromWindow(input.windowToken, 0)
                 results.removeAllViews()
                 results.addView(label("Mencari lagu karaoke…", 15, Color.WHITE, false))
                 val generation = ++searchGeneration
@@ -198,6 +201,9 @@ class MainActivity : Activity() {
             setBackgroundDrawable(focusBackground(0xFF24244F.toInt(), 14))
             isFocusable = true
             isFocusableInTouchMode = true
+            isClickable = true
+            contentDescription = "Putar ${item.title}"
+            setOnClickListener { resolveAndPlay(item) }
         }
         card.addView(label(item.title, 16, Color.WHITE, true))
         card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, 0xFFBDB9DA.toInt(), false))
