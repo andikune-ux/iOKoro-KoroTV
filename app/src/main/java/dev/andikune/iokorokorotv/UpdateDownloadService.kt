@@ -106,7 +106,8 @@ class UpdateDownloadService : Service() {
             .setOngoing(ongoing)
             .setOnlyAlertOnce(true)
             .setProgress(100, safeProgress, false)
-        return builder.build()
+        @Suppress("DEPRECATION")
+        return builder.getNotification()
     }
 
     private fun formatSize(bytes: Long): String =
