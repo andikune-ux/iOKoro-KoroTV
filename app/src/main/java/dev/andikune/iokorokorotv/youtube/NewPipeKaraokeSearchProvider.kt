@@ -97,6 +97,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 val service = NewPipe.getService("YouTube")
                 val found = LinkedHashMap<String, KaraokeSearchResult>()
                 terms.forEach { term ->
+                    check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
                     val handler = service.searchQHFactory.fromQuery(
                         term,
                         emptyList(),
@@ -107,6 +108,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                     var page = extractor.initialPage
                     var pageNumber = 1
                     while (pageNumber < MAX_PAGES_PER_QUERY) {
+                        check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
                         page.items.forEach { item ->
                             val type = KaraokeQuery.classify(item.name)
                             if (item.infoType.name == "STREAM" && type != MatchType.OTHER) {
@@ -133,6 +135,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 }
                 found.values.toList()
             }
+            if (Thread.currentThread().isInterrupted) return@submit
             if (result.isSuccess) {
                 synchronized(searchCache) {
                     if (!searchCache.containsKey(cacheKey) && searchCache.size >= MAX_CACHED_QUERIES) {
