@@ -12,18 +12,41 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import dev.andikune.iokorokorotv.playback.PlaybackManager
+import java.util.Locale
 
-/** Custom karaoke player shell. A resolved, permitted media URL is required to start playback. */
+/** Internal iOKoro-KoroTV player. NewPipe is used only to resolve the source stream. */
 class PlayerActivity : Activity() {
     private lateinit var playback: PlaybackManager
     private lateinit var overlay: LinearLayout
+    private lateinit var progress: SeekBar
+    private lateinit var timeLabel: TextView
+    private lateinit var playButton: TextView
     private lateinit var root: FrameLayout
     private var controlsVisible = true
     private var fullscreen = false
+    private var userSeeking = false
     private val handler = Handler(Looper.getMainLooper())
     private val enterFullscreen = Runnable { setFullscreen(true) }
+    private val progressTicker = object : Runnable {
+        override fun run() {
+            if (::playback.isInitialized && !userSeeking) {
+                val duration = playback.durationMs()
+                val position = playback.positionMs()
+                if (duration > 0L) {
+                    progress.max = 1000
+                    progress.progress = ((position.toDouble() / duration.toDouble()) * 1000.0).toInt().coerceIn(0, 1000)
+                } else {
+                    progress.progress = 0
+                }
+                timeLabel.text = formatTime(position) + " / " + formatTime(duration)
+                playButton.text = if (playback.isPlaying()) "JEDA" else "PUTAR"
+            }
+            handler.postDelayed(this, 500L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,9 +68,36 @@ class PlayerActivity : Activity() {
             setTextColor(Color.WHITE)
         }
         overlay.addView(title)
+        timeLabel = TextView(this).apply {
+            text = "00:00 / 00:00"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+        }
+        overlay.addView(timeLabel)
+        progress = SeekBar(this).apply {
+            max = 1000
+            isFocusable = true
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(seekBar: SeekBar?) { userSeeking = true }
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    val duration = playback.durationMs()
+                    if (duration > 0L) playback.seekTo((duration * progress.progress / 1000L).coerceIn(0L, duration))
+                    userSeeking = false
+                    registerActivity()
+                }
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        val duration = playback.durationMs()
+                        timeLabel.text = formatTime(duration * value / 1000L) + " / " + formatTime(duration)
+                    }
+                }
+            })
+        }
+        overlay.addView(progress, LinearLayout.LayoutParams(-1, -2))
         val actions = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         actions.addView(action("KEMBALI") { finish() })
-        actions.addView(action("PUTAR / JEDA") { togglePlayback() })
+        playButton = action("PUTAR") { togglePlayback() }
+        actions.addView(playButton)
         actions.addView(action("FULLSCREEN") { setFullscreen(!fullscreen) })
         overlay.addView(actions)
         val params = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
@@ -57,6 +107,7 @@ class PlayerActivity : Activity() {
         root.setOnTouchListener { _, _ -> registerActivity(); false }
         setContentView(root)
         registerActivity()
+        handler.post(progressTicker)
 
         val url = intent.getStringExtra(EXTRA_MEDIA_URL)
         if (!url.isNullOrBlank()) playback.play(url)
@@ -97,14 +148,12 @@ class PlayerActivity : Activity() {
         }
     }
 
-    private fun hideControls() {
-        controlsVisible = false
-        overlay.visibility = View.GONE
-    }
+    private fun hideControls() { controlsVisible = false; overlay.visibility = View.GONE }
+    private fun showControls() { controlsVisible = true; overlay.visibility = View.VISIBLE }
 
-    private fun showControls() {
-        controlsVisible = true
-        overlay.visibility = View.VISIBLE
+    private fun formatTime(milliseconds: Long): String {
+        val totalSeconds = milliseconds.coerceAtLeast(0L) / 1000L
+        return String.format(Locale.US, "%02d:%02d", totalSeconds / 60L, totalSeconds % 60L)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -128,6 +177,7 @@ class PlayerActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(enterFullscreen)
+        handler.removeCallbacks(progressTicker)
         if (::playback.isInitialized) playback.release()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onDestroy()
