@@ -58,7 +58,7 @@ class MainActivity : Activity() {
             setPadding(22, 18, 22, 24)
         }
         scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showHome()
     }
