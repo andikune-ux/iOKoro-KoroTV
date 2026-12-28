@@ -12,10 +12,18 @@ class KaraokeQueryTest {
         assertTrue(queries[3].endsWith("backing track"))
     }
 
+    @Test fun trimsSearchQueryAndRejectsBlankInput() {
+        assertEquals(emptyList<String>(), KaraokeQuery.build("   "))
+        assertEquals("Hati karaoke", KaraokeQuery.build(" Hati ")[0])
+    }
+
     @Test fun classifiesSupportedKaraokeTypes() {
         assertEquals(MatchType.KARAOKE, KaraokeQuery.classify("Lagu Karaoke HD"))
         assertEquals(MatchType.INSTRUMENTAL, KaraokeQuery.classify("Piano Instrumental"))
         assertEquals(MatchType.MINUS_ONE, KaraokeQuery.classify("Minus One Version"))
         assertEquals(MatchType.BACKING_TRACK, KaraokeQuery.classify("Backing Track"))
+        assertEquals(MatchType.MINUS_ONE, KaraokeQuery.classify("Minus-One Version"))
+        assertEquals(MatchType.KARAOKE, KaraokeQuery.classify("Lagu Tanpa Vokal"))
+        assertEquals(MatchType.INSTRUMENTAL, KaraokeQuery.classify("Piano Only"))
     }
 }
