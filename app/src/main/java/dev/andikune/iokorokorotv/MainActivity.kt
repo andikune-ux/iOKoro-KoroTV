@@ -1,9 +1,7 @@
 package dev.andikune.iokorokorotv
 
 import android.app.Activity
-import android.content.Intent
 import android.graphics.Color
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -779,7 +777,7 @@ class MainActivity : Activity() {
                     return true
                 }
             }
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && focused != null && isDescendantOf(focused, content)) {
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && focused != null && focused !is EditText && isDescendantOf(focused, content)) {
                 val next = android.view.FocusFinder.getInstance().findNextFocus(body, focused, View.FOCUS_LEFT)
                 if (next == null || !isDescendantOf(next, content)) {
                     playerPanel.requestPlayFocus()
