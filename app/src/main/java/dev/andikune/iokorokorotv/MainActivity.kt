@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var navItems: List<TextView>
     private var activeSection = 0
     private var searchGeneration = 0
+    @Volatile private var activityDestroyed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,7 +154,7 @@ class MainActivity : Activity() {
                 val generation = ++searchGeneration
                 karaokeProvider.search(query) { response ->
                     runOnUiThread {
-                        if (generation != searchGeneration || activeSection != 1 || isFinishing) return@runOnUiThread
+                        if (activityDestroyed || generation != searchGeneration || activeSection != 1 || isFinishing) return@runOnUiThread
                         results.removeAllViews()
                         response.onSuccess { items ->
                             if (items.isEmpty()) results.addView(label("Tidak ditemukan hasil yang cocok dengan kategori karaoke.", 15, Color.WHITE, false))
@@ -206,6 +207,7 @@ class MainActivity : Activity() {
         toast("Menyiapkan stream…")
         karaokeProvider.resolve(item.videoId) { resolved ->
             runOnUiThread {
+                if (activityDestroyed || isFinishing) return@runOnUiThread
                 resolved.onSuccess { stream ->
                     database.recordPlayback(item.videoId, stream.title, stream.channelName)
                     startActivity(Intent(this, PlayerActivity::class.java)
@@ -349,6 +351,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
         searchGeneration++
         karaokeProvider.shutdown()
         database.close()
