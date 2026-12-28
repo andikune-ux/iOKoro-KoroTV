@@ -31,9 +31,7 @@ class UpdateDownloadService : Service() {
                 synchronized(pauseLock) { pauseLock.notifyAll() }
                 currentConnection?.disconnect()
                 publishState(STATE_CANCELLED, message = "Unduhan dibatalkan")
-                stopForeground(true)
-                stopSelf(startId)
-                return START_NOT_STICKY
+                return START_STICKY
             }
         }
         val url = intent?.getStringExtra(EXTRA_URL)
