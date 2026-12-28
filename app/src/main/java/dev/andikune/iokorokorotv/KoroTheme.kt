@@ -1,6 +1,8 @@
 package dev.andikune.iokorokorotv
 
 import android.graphics.Color
+import android.view.View
+import android.view.animation.DecelerateInterpolator
 
 /** Shared visual system for the modern dark entertainment interface. */
 object KoroTheme {
@@ -16,4 +18,47 @@ object KoroTheme {
     val textSecondary = Color.rgb(165, 174, 191)
     val border = Color.rgb(52, 59, 77)
     val danger = Color.rgb(248, 113, 113)
+}
+
+
+/**
+ * Lightweight platform animations. ViewPropertyAnimator is available from API 12,
+ * so these transitions remain compatible with the application's API 14 minimum.
+ */
+object KoroMotion {
+    private val easing = DecelerateInterpolator()
+
+    fun animateIn(view: View, delayMs: Long = 0L, distancePx: Float = 14f) {
+        view.alpha = 0f
+        view.translationY = distancePx
+        view.scaleX = 0.985f
+        view.scaleY = 0.985f
+        view.post {
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setStartDelay(delayMs)
+                .setDuration(280L)
+                .setInterpolator(easing)
+                .start()
+        }
+    }
+
+    fun bindFocus(view: View, focusedScale: Float = 1.035f) {
+        view.setOnFocusChangeListener { target, hasFocus ->
+            target.animate()
+                .scaleX(if (hasFocus) focusedScale else 1f)
+                .scaleY(if (hasFocus) focusedScale else 1f)
+                .setDuration(if (hasFocus) 155L else 190L)
+                .setInterpolator(easing)
+                .start()
+        }
+    }
+
+    fun reveal(view: View) {
+        view.alpha = 0f
+        view.animate().alpha(1f).setDuration(220L).setInterpolator(easing).start()
+    }
 }
