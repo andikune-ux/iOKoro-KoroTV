@@ -55,8 +55,13 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
     fun recordPlayback(videoId: String, title: String, channel: String) {
         val db = writableDatabase
         val now = System.currentTimeMillis()
-        db.execSQL("INSERT INTO history(video_id,title,channel,played_at,play_count) VALUES(?,?,?,?,1) ON CONFLICT(video_id) DO UPDATE SET title=excluded.title, channel=excluded.channel, played_at=excluded.played_at, play_count=play_count+1",
-            arrayOf(videoId, title, channel, now))
+        val values = ContentValues().apply {
+            put("video_id", videoId); put("title", title); put("channel", channel); put("played_at", now)
+        }
+        val existing = db.query("history", arrayOf("play_count"), "video_id=?", arrayOf(videoId), null, null, null)
+        val count = try { if (existing.moveToFirst()) existing.getInt(0) + 1 else 1 } finally { existing.close() }
+        values.put("play_count", count)
+        db.insertWithOnConflict("history", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
     fun clearHistory() { writableDatabase.delete("history", null, null) }
 }
