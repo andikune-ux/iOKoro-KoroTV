@@ -22,16 +22,20 @@ import java.util.concurrent.Executors
 class UpdateChecker(private val activity: Activity) {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var isChecking = false
 
     fun check(showUpToDate: Boolean = false, force: Boolean = false) {
         val prefs = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
         val now = System.currentTimeMillis()
+        if (isChecking) return
         if (!force && now - prefs.getLong(KEY_LAST_CHECK, 0L) < CHECK_INTERVAL_MS) return
+        isChecking = true
 
         executor.execute {
             val result = runCatching { fetchLatestRelease() }
             prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
             mainHandler.post {
+                isChecking = false
                 if (activity.isFinishing) return@post
                 result.onSuccess { release ->
                     val current = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "0"
