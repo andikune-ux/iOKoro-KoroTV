@@ -1,0 +1,13 @@
+package dev.andikune.iokorokorotv.playback
+
+import android.view.SurfaceView
+
+interface PlaybackEngine {
+    fun attachSurface(surface: SurfaceView)
+    fun playUrl(url: String)
+    fun pause()
+    fun resume()
+    fun stop()
+    fun release()
+    fun isPlaying(): Boolean
+}
