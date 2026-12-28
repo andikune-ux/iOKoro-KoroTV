@@ -233,8 +233,15 @@ class MainActivity : Activity() {
         details.addView(label(item.channel, 12, 0xFFBDB9DA.toInt(), false))
         details.setOnClickListener { resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title))) }
         card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-        if (removable) card.addView(actionButton("HAPUS") { database.removeFromQueue(item.position); showQueue() })
+        if (removable) {
+            val ordering = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            ordering.addView(actionButton("NAIK") { database.moveQueue(item.position, -1); showQueue() })
+            ordering.addView(actionButton("TURUN") { database.moveQueue(item.position, 1); showQueue() })
+            card.addView(ordering)
+            card.addView(actionButton("HAPUS") { database.removeFromQueue(item.position); showQueue() })
+        }
         if (favorite) card.addView(actionButton("HAPUS") { database.removeFavorite(item.videoId); showFavorites() })
+        if (history) card.addView(actionButton("HAPUS") { database.removeHistory(item.videoId); showHome() })
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, 8)
         content.addView(card, lp)
