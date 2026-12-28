@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <uses-sdk tools:overrideLibrary="com.google.android.exoplayer2,com.google.android.exoplayer2.core,com.google.android.exoplayer2.extractor,com.google.android.exoplayer2.container,com.google.android.exoplayer2.upstream,com.google.android.exoplayer2.decoder,com.google.android.exoplayer2.database,com.google.android.exoplayer2.drm" />
+    <uses-sdk tools:overrideLibrary="com.google.android.exoplayer2,com.google.android.exoplayer2.core,com.google.android.exoplayer2.extractor,com.google.android.exoplayer2.container,com.google.android.exoplayer2.upstream,com.google.android.exoplayer2.decoder,com.google.android.exoplayer2.database,com.google.android.exoplayer2.drm,com.google.android.exoplayer2.common" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
