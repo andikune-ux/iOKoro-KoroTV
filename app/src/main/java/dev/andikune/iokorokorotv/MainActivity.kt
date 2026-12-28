@@ -64,8 +64,11 @@ class MainActivity : Activity() {
             setPadding(14, 8, 14, 8)
             setBackgroundColor(Color.rgb(16, 17, 49))
         }
-        val brand = label("🎤 iOKoro-KoroTV", 21, Color.WHITE, true)
-        header.addView(brand, LinearLayout.LayoutParams(210, 54))
+        val brand = label("🎤 iOKoro-KoroTV", 16, Color.WHITE, true).apply {
+            isSingleLine = true
+            maxLines = 1
+        }
+        header.addView(brand, LinearLayout.LayoutParams(150, 54))
         val navScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isFillViewport = false
@@ -199,11 +202,11 @@ class MainActivity : Activity() {
         card.addView(label(item.title, 16, Color.WHITE, true))
         card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, 0xFFBDB9DA.toInt(), false))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(actionButton("PUTAR") { resolveAndPlay(item) }, LinearLayout.LayoutParams(0, 48, 1f))
+        actions.addView(actionButton("PUTAR") { resolveAndPlay(item) }, LinearLayout.LayoutParams(-2, 48).apply { minWidth = 96 })
         actions.addView(actionButton("ANTRIKAN") {
             database.addToQueue(item.videoId, item.title, item.channelName)
             toast("Ditambahkan ke antrian")
-        }, LinearLayout.LayoutParams(0, 44, 1f))
+        }, LinearLayout.LayoutParams(-2, 48).apply { minWidth = 112 })
         val favoriteButton = actionButton(if (database.isFavorite(item.videoId)) "★ FAVORIT" else "♡ FAVORIT") { }
         favoriteButton.setOnClickListener {
             if (database.isFavorite(item.videoId)) {
@@ -216,8 +219,13 @@ class MainActivity : Activity() {
                 toast("Disimpan ke favorit")
             }
         }
-        actions.addView(favoriteButton, LinearLayout.LayoutParams(0, 44, 1f))
-        card.addView(actions)
+        actions.addView(favoriteButton, LinearLayout.LayoutParams(-2, 48).apply { minWidth = 112 })
+        val actionsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+        actionsScroll.addView(actions, HorizontalScrollView.LayoutParams(-2, -2))
+        card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, 52)
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, 10)
         parent.addView(card, lp)
