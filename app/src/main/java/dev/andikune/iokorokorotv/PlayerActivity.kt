@@ -38,6 +38,9 @@ class PlayerActivity : Activity() {
     private var queueTitles: ArrayList<String> = arrayListOf()
     private var queueIndex = -1
     private var resolvingQueueItem = false
+    private var currentVideoId: String? = null
+    private var currentChannelName: String = ""
+    private var pendingHistoryRecord = false
     @Volatile private var activityDestroyed = false
     private lateinit var root: FrameLayout
     private var controlsVisible = true
@@ -151,9 +154,38 @@ class PlayerActivity : Activity() {
         queueIds = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS) ?: arrayListOf()
         queueTitles = intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES) ?: arrayListOf()
         queueIndex = intent.getIntExtra(EXTRA_QUEUE_INDEX, -1)
+        currentVideoId = intent.getStringExtra(EXTRA_VIDEO_ID)
+        currentChannelName = intent.getStringExtra(EXTRA_CHANNEL).orEmpty()
+        pendingHistoryRecord = !currentVideoId.isNullOrBlank()
         playback.setOnCompletionListener { runOnUiThread { playQueueIndex(queueIndex + 1) } }
-        playback.setOnErrorListener { message -> runOnUiThread { playbackMessage = message; timeLabel.text = message } }
-        playback.setOnStatusListener { message -> runOnUiThread { playbackMessage = message; if (message != null) timeLabel.text = message } }
+        playback.setOnErrorListener { message ->
+            runOnUiThread {
+                if (activityDestroyed || isFinishing) return@runOnUiThread
+                playbackMessage = message
+                pendingHistoryRecord = false
+                timeLabel.text = message
+                val nextIndex = queueIndex + 1
+                if (queueIndex >= 0 && nextIndex < queueIds.size && !resolvingQueueItem) {
+                    handler.postDelayed({
+                        if (!activityDestroyed && !isFinishing) playQueueIndex(nextIndex)
+                    }, 900L)
+                }
+            }
+        }
+        playback.setOnStatusListener { message ->
+            runOnUiThread {
+                if (activityDestroyed || isFinishing) return@runOnUiThread
+                playbackMessage = message
+                if (message == null && pendingHistoryRecord) {
+                    val videoId = currentVideoId
+                    if (!videoId.isNullOrBlank()) {
+                        database.recordPlayback(videoId, titleLabel.text.toString(), currentChannelName)
+                    }
+                    pendingHistoryRecord = false
+                }
+                if (message != null) timeLabel.text = message
+            }
+        }
         handler.post(progressTicker)
 
         val url = intent.getStringExtra(EXTRA_MEDIA_URL)
@@ -206,13 +238,22 @@ class PlayerActivity : Activity() {
                 resolvingQueueItem = false
                 result.onSuccess { stream ->
                     queueIndex = index
+                    currentVideoId = queueIds[index]
+                    currentChannelName = stream.channelName
+                    pendingHistoryRecord = true
+                    playbackMessage = null
                     titleLabel.text = stream.title
-                    database.recordPlayback(queueIds[index], stream.title, stream.channelName)
                     playback.play(stream.streamUrl)
                     registerActivity()
                 }.onFailure { error ->
                     playbackMessage = error.message ?: "Lagu berikutnya gagal dimuat."
                     timeLabel.text = playbackMessage
+                    val nextIndex = index + 1
+                    if (nextIndex < queueIds.size) {
+                        handler.postDelayed({
+                            if (!activityDestroyed && !isFinishing) playQueueIndex(nextIndex)
+                        }, 900L)
+                    }
                 }
             }
         }
@@ -314,6 +355,7 @@ class PlayerActivity : Activity() {
         const val EXTRA_MEDIA_URL = "media_url"
         const val EXTRA_TITLE = "media_title"
         const val EXTRA_VIDEO_ID = "media_video_id"
+        const val EXTRA_CHANNEL = "media_channel"
         const val EXTRA_QUEUE_IDS = "queue_ids"
         const val EXTRA_QUEUE_TITLES = "queue_titles"
         const val EXTRA_QUEUE_INDEX = "queue_index"
