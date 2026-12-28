@@ -117,7 +117,10 @@ class MainActivity : Activity() {
             karaokeProvider.cancelSearch()
         }
         activeSection = index
-        navItems.forEachIndexed { i, view ->\n            view.setTextColor(if (i == index) KoroTheme.textPrimary else KoroTheme.textSecondary)\n            view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18))\n        }
+        navItems.forEachIndexed { i, view ->
+            view.setTextColor(if (i == index) KoroTheme.textPrimary else KoroTheme.textSecondary)
+            view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18))
+        }
         when (index) {
             0 -> showHome()
             1 -> showSearch()
