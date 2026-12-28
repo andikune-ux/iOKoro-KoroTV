@@ -247,11 +247,11 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (activityDestroyed || isFinishing) return@runOnUiThread
                 resolved.onSuccess { stream ->
-                    database.recordPlayback(item.videoId, stream.title, stream.channelName)
-                    startActivity(Intent(this, PlayerActivity::class.java)
+                                        startActivity(Intent(this, PlayerActivity::class.java)
                         .putExtra(PlayerActivity.EXTRA_MEDIA_URL, stream.streamUrl)
                         .putExtra(PlayerActivity.EXTRA_TITLE, stream.title)
-                        .putExtra(PlayerActivity.EXTRA_VIDEO_ID, item.videoId).apply {
+                        .putExtra(PlayerActivity.EXTRA_VIDEO_ID, item.videoId)
+                        .putExtra(PlayerActivity.EXTRA_CHANNEL, stream.channelName).apply {
                             if (!queueItems.isNullOrEmpty() && queueIndex >= 0) {
                                 putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_IDS, ArrayList(queueItems.map { it.videoId }))
                                 putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_TITLES, ArrayList(queueItems.map { it.title }))
