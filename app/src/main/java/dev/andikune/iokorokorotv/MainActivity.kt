@@ -71,7 +71,7 @@ class MainActivity : Activity() {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
             setBackgroundColor(KoroTheme.header)
         }
-        val brand = label("🎤 iOKoro-KoroTV", 16, Color.WHITE, true).apply {
+        val brand = label("iOKORO", 17, KoroTheme.textPrimary, true).apply {
             isSingleLine = true
             maxLines = 1
         }
@@ -308,12 +308,17 @@ class MainActivity : Activity() {
         val items = database.getQueue()
         addSectionTitle("Antrean pemutaran")
         addSectionSubtitle("${items.size} lagu menunggu giliran")
-        if (items.isEmpty()) addEmptyCard("Antrean masih kosong. Tambahkan lagu dari halaman Cari Lagu.")
-        else addActionCard("▶  Putar seluruh antrean") { playQueueItem(items, 0) }
+        if (items.isEmpty()) {
+            addEmptyCard("Antrean masih kosong. Tambahkan lagu dari halaman Cari Lagu.")
+            addActionCard("⌕  Cari lagu untuk antrean") { showSection(1) }
+        } else {
+            addActionCard("▶  Putar seluruh antrean") { playQueueItem(items, 0) }
+            addActionCard("＋  Tambah lagu lagi") { showSection(1) }
+        }
         items.forEach { item ->
             addStoredItem(item, false, true)
         }
-        if (items.isNotEmpty()) addActionCard("Kosongkan antrian") { database.clearQueue(); showQueue() }
+        if (items.isNotEmpty()) addActionCard("⌫  Kosongkan antrean") { database.clearQueue(); showQueue(); toast("Antrean dikosongkan") }
     }
 
     private fun showFavorites() {
@@ -322,7 +327,10 @@ class MainActivity : Activity() {
         val items = database.getFavorites()
         addSectionTitle("Koleksi favorit")
         addSectionSubtitle("${items.size} lagu tersimpan untuk sesi karaoke berikutnya")
-        if (items.isEmpty()) addEmptyCard("Belum ada favorit. Simpan lagu dari hasil pencarian.")
+        if (items.isEmpty()) {
+            addEmptyCard("Belum ada favorit. Simpan lagu dari hasil pencarian.")
+            addActionCard("⌕  Temukan lagu") { showSection(1) }
+        }
         items.forEach { addStoredItem(it, false, false, true) }
     }
 
@@ -331,9 +339,20 @@ class MainActivity : Activity() {
         content.removeAllViews()
         addSectionTitle("Pengaturan")
         addSectionSubtitle("Kelola aplikasi dan sesi karaoke")
-        addActionCard("↻  Periksa pembaruan aplikasi") { updateChecker.check(showUpToDate = true, force = true) }
+        val versionName = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "—" } catch (_: Exception) { "—" }
+        val about = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(16))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 18))
+        }
+        about.addView(label("iOKoro-KoroTV", 17, KoroTheme.textPrimary, true))
+        about.addView(label("Versi $versionName", 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(8)) })
+        about.addView(label("Pemutar internal • Android TV dan touchscreen", 13, KoroTheme.textSecondary, false))
+        content.addView(about, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        addSectionTitle("Pembaruan aplikasi")
+        addActionCard("↻  Periksa pembaruan") { updateChecker.check(showUpToDate = true, force = true) }
         addSectionTitle("Tentang pemutaran")
-        addEmptyCard("Audio dan video diputar melalui pemutar internal iOKoro-KoroTV. NewPipe Extractor digunakan untuk pencarian dan resolusi stream.")
+        addEmptyCard("Audio dan video diputar melalui pemutar internal iOKoro-KoroTV. NewPipe Extractor hanya digunakan untuk pencarian dan resolusi stream.")
         addSectionTitle("Kelola data")
         addActionCard("Hapus riwayat pemutaran") { database.clearHistory(); showSettings(); toast("Riwayat dihapus") }
         addActionCard("Kosongkan antrean") { database.clearQueue(); showSettings(); toast("Antrean dikosongkan") }
@@ -371,13 +390,13 @@ class MainActivity : Activity() {
             val ordering = LinearLayout(this).apply {
                 orientation = if (ui.isCompactPhone) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             }
-            ordering.addView(actionButton("NAIK") { database.moveQueue(item.position, -1); showQueue() })
-            ordering.addView(actionButton("TURUN") { database.moveQueue(item.position, 1); showQueue() })
+            ordering.addView(actionButton("↑  NAIK") { database.moveQueue(item.position, -1); showQueue() })
+            ordering.addView(actionButton("↓  TURUN") { database.moveQueue(item.position, 1); showQueue() })
             actions.addView(ordering)
-            actions.addView(actionButton("HAPUS") { database.removeFromQueue(item.position); showQueue() })
+            actions.addView(actionButton("HAPUS") { database.removeFromQueue(item.position); showQueue(); toast("Lagu dihapus dari antrean") })
         }
-        if (favorite) actions.addView(actionButton("HAPUS") { database.removeFavorite(item.videoId); showFavorites() })
-        if (history) actions.addView(actionButton("HAPUS") { database.removeHistory(item.videoId); showHome() })
+        if (favorite) actions.addView(actionButton("♡ HAPUS") { database.removeFavorite(item.videoId); showFavorites(); toast("Dihapus dari favorit") })
+        if (history) actions.addView(actionButton("HAPUS") { database.removeHistory(item.videoId); showHome(); toast("Riwayat dihapus") })
         if (actions.childCount > 0) {
             if (ui.isCompactPhone) {
                 val actionScroll = HorizontalScrollView(this).apply {
@@ -425,9 +444,9 @@ class MainActivity : Activity() {
             minHeight = ui.touchHeight(48)
             minWidth = ui.dp(64)
             textSize = ui.sp(14f)
-            setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
+            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
             setTextColor(KoroTheme.textPrimary)
-            setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 14))
+            setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 16))
             setOnClickListener { click() }
         }
 
