@@ -1,25 +1,30 @@
 # iOKoro-KoroTV
 
-A remote-first Android TV karaoke application.
+A remote-first Android TV karaoke application with an internal video player.
 
-## Current implementation baseline
+## Current implementation
 - Minimum SDK: Android 4.0 (API 14).
 - ExoPlayer 2.19.1 is selected for API 16+.
-- Android MediaPlayer fallback is selected for API 14–15.
-- Landscape-first interface with a sticky top navigation bar and D-pad focus.
-- YouTube search/resolution is intentionally isolated behind a provider interface; it is not yet connected. The project does not fabricate search results or stream URLs.
+- Android framework MediaPlayer fallback is selected for API 14–15.
+- Landscape interface with a horizontally scrollable top navigation bar and visible D-pad focus states.
+- Karaoke search uses NewPipe Extractor. Search results are filtered into karaoke, instrumental, minus-one and backing-track categories.
+- NewPipe is used only for search and stream resolution. Playback is handled by the app's own `PlayerActivity` and `PlaybackManager`; no YouTube embedded player is used.
+- Queue, favorites and playback history are stored in SQLite.
+- Queue playback supports previous/next navigation and automatic progression when the current track completes.
+- Search results are cached temporarily and duplicate videos are removed across search variations.
 
-## Build
-Use JDK 17 and Gradle 8.2.1:
+## Build and validation
+Use JDK 17 and Gradle 8.7:
 ```bash
 gradle :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
 ```
 
+GitHub Actions validates Android Lint, unit tests and the debug APK independently. The release workflow is gated behind a successful manually dispatched Android CI run.
+
 ## Legacy compatibility
-The ExoPlayer library declares API 16 as its own minimum. The app keeps API 14 and uses a narrowly scoped manifest merger override because the ExoPlayer implementation is loaded reflectively only on API 16+. API 14–15 use the framework MediaPlayer path. This split must be verified on real API 14–15 hardware before claiming full playback support.
+The ExoPlayer implementation is loaded reflectively only on API 16+. API 14–15 use the framework MediaPlayer path. The manifest merger override is needed because ExoPlayer declares API 16 as its minimum.
 
-## Compatibility note
-The playback engines accept resolved media URLs. YouTube extraction, service-policy review, dependency compatibility and licensing review must be completed before enabling a production YouTube resolver. API 14–15 MediaPlayer support depends on the stream/container/codec supplied by the source and device firmware.
+The API 14–15 playback path and the selected stream/container/codec combinations still require tests on physical devices. A successful CI build does not establish runtime compatibility on every Android TV device.
 
-## License
-Project licensing and third-party notices must be finalized before public distribution. NewPipe Extractor is not bundled in this initial foundation.
+## Third-party notices
+NewPipe Extractor is included as a dependency. Review and include all applicable third-party license notices and distribution obligations before publishing a public release.
