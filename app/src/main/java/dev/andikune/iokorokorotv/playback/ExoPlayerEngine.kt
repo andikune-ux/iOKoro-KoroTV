@@ -6,11 +6,19 @@ import com.google.android.exoplayer2.ExoPlayer
 import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.SimpleExoPlayer
 import com.google.android.exoplayer2.C
+import com.google.android.exoplayer2.Player
 
 /** ExoPlayer 2.19.1 engine. Loaded only on API 16 and newer. */
 class ExoPlayerEngine(context: Context) : PlaybackEngine {
     private val appContext = context.applicationContext
-    private var player: ExoPlayer = SimpleExoPlayer.Builder(appContext).build()
+    private var completionListener: (() -> Unit)? = null
+    private var player: ExoPlayer = SimpleExoPlayer.Builder(appContext).build().also { exoPlayer ->
+        exoPlayer.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) completionListener?.invoke()
+            }
+        })
+    }
 
     override fun attachSurface(surface: SurfaceView) {
         player.setVideoSurfaceView(surface)
@@ -29,6 +37,7 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
     override fun isPlaying(): Boolean = player.isPlaying
     override fun durationMs(): Long = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
     override fun positionMs(): Long = player.currentPosition.coerceAtLeast(0L)
+    override fun setOnCompletionListener(listener: (() -> Unit)?) { completionListener = listener }
     override fun seekTo(positionMs: Long) {
         val duration = durationMs()
         player.seekTo(if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L))
