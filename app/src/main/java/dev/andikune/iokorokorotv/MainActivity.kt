@@ -102,6 +102,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         registerDownloadReceiver()
+        downloadPopupDismissed = false
         restoreDownloadProgress()
         if (::content.isInitialized) {
             when (activeSection) {
