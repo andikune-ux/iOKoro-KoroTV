@@ -62,7 +62,7 @@ class PlayerActivity : Activity() {
                     progress.progress = 0
                 }
                 timeLabel.text = playbackMessage ?: (formatTime(position) + " / " + formatTime(duration))
-                playButton.text = if (playback.isPlaying()) "JEDA" else "PUTAR"
+                playButton.text = if (playback.isPlaying()) "Ⅱ  JEDA" else "▶  PUTAR"
             }
             handler.postDelayed(this, 500L)
         }
@@ -127,6 +127,15 @@ class PlayerActivity : Activity() {
             setTextColor(KoroTheme.textSecondary)
         }
         overlay.addView(timeLabel)
+        overlay.addView(TextView(this).apply {
+            val count = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS)?.size ?: 0
+            val current = intent.getIntExtra(EXTRA_QUEUE_INDEX, -1)
+            text = if (current >= 0 && count > 0) "ANTREAN • ${current + 1} / $count" else "PUTARAN LANGSUNG"
+            textSize = ui.sp(10f)
+            setTextColor(Color.rgb(196, 170, 255))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(0, ui.dp(8), 0, ui.dp(2))
+        })
         progress = SeekBar(this).apply {
             max = 1000
             isFocusable = true
@@ -150,12 +159,18 @@ class PlayerActivity : Activity() {
         }
         overlay.addView(progress, LinearLayout.LayoutParams(-1, -2))
         val actions = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        actions.addView(action("KEMBALI") { finish() }, actionLayoutParams())
-        actions.addView(action("SEBELUMNYA") { playQueueIndex(queueIndex - 1) }, actionLayoutParams())
-        playButton = action("▶  PUTAR") { togglePlayback() }
+        actions.addView(action("‹  KEMBALI") { finish() }, actionLayoutParams())
+        actions.addView(action("⏮  SEBELUMNYA") { playQueueIndex(queueIndex - 1) }, actionLayoutParams())
+        playButton = action("▶  PUTAR") { togglePlayback() }.apply {
+            setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setColor(KoroTheme.accent); cornerRadius = ui.dp(16).toFloat() })
+                addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { setColor(KoroTheme.accentPressed); cornerRadius = ui.dp(16).toFloat() })
+                addState(intArrayOf(), GradientDrawable().apply { setColor(KoroTheme.accentPressed); cornerRadius = ui.dp(16).toFloat() })
+            })
+        }
         actions.addView(playButton, actionLayoutParams())
-        actions.addView(action("BERIKUTNYA") { playQueueIndex(queueIndex + 1) }, actionLayoutParams())
-        actions.addView(action("FULLSCREEN") { setFullscreen(!fullscreen) }, actionLayoutParams())
+        actions.addView(action("BERIKUTNYA  ⏭") { playQueueIndex(queueIndex + 1) }, actionLayoutParams())
+        actions.addView(action("⛶  LAYAR PENUH") { setFullscreen(!fullscreen) }, actionLayoutParams())
         val actionsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isFillViewport = true
