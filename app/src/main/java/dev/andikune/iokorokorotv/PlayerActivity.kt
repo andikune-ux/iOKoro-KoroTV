@@ -50,7 +50,9 @@ class PlayerActivity : Activity() {
     private var userSeeking = false
     private val handler = Handler(Looper.getMainLooper())
     private val enterFullscreen = Runnable { setFullscreen(true) }
-    private val hideControlsRunnable = Runnable { if (fullscreen) hideControls() }
+    private val hideControlsRunnable = Runnable {
+        if (fullscreen && (!ui.isTelevision || !overlay.hasFocus())) hideControls()
+    }
     private val progressTicker = object : Runnable {
         override fun run() {
             if (::playback.isInitialized && !userSeeking) {
