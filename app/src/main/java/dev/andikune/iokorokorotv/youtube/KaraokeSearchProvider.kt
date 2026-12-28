@@ -39,7 +39,7 @@ object KaraokeQuery {
                 .any { normalized.contains(it) } -> MatchType.INSTRUMENTAL
             listOf("minus one", "minusone", "minus 1", "minus1")
                 .any { normalized.contains(it) } -> MatchType.MINUS_ONE
-            listOf("backing track", "backingtrack", "backing")
+            listOf("backing track", "backingtrack")
                 .any { normalized.contains(it) } -> MatchType.BACKING_TRACK
             else -> MatchType.OTHER
         }
