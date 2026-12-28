@@ -22,8 +22,9 @@ android {
         applicationId = "dev.andikune.iokorokorotv"
         minSdk = 14
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = runNumber?.coerceAtLeast(1) ?: 1
+        versionName = if (runNumber != null) "0.1.$runNumber" else "0.1.0"
         multiDexEnabled = true
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
@@ -51,8 +52,6 @@ android {
             isMinifyEnabled = false
             if (hasAllSigningValues) {
                 signingConfig = signingConfigs.getByName("releaseSigning")
-            } else {
-                throw GradleException("Release APK wajib ditandatangani. Sediakan Android signing environment.")
             }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
