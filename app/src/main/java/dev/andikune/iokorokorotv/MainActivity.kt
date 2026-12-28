@@ -28,6 +28,7 @@ import dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider
 class MainActivity : Activity() {
     private val karaokeProvider = NewPipeKaraokeSearchProvider()
     private lateinit var database: KaraokeDatabase
+    private lateinit var updateChecker: UpdateChecker
     private val backgroundColor = Color.rgb(13, 14, 43)
     private val accent = Color.rgb(133, 61, 255)
     private lateinit var content: LinearLayout
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         database = KaraokeDatabase(this)
+        updateChecker = UpdateChecker(this)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
             window.statusBarColor = backgroundColor
             window.navigationBarColor = backgroundColor
@@ -51,6 +53,7 @@ class MainActivity : Activity() {
         if (::content.isInitialized && activeSection == 2) showQueue()
         if (::content.isInitialized && activeSection == 3) showFavorites()
         if (::content.isInitialized && activeSection == 0) showHome()
+        if (::updateChecker.isInitialized) updateChecker.check()
     }
 
     private fun buildScreen() {
@@ -299,6 +302,7 @@ class MainActivity : Activity() {
         activeSection = 4
         content.removeAllViews()
         addSectionTitle("Pengaturan")
+        addActionCard("Periksa pembaruan aplikasi") { updateChecker.check(showUpToDate = true, force = true) }
         addEmptyCard("Pemutaran menggunakan pemutar internal iOKoro-KoroTV. Sumber pencarian dan resolusi stream menggunakan NewPipe Extractor.")
         addActionCard("Hapus riwayat pemutaran") { database.clearHistory(); showSettings(); toast("Riwayat dihapus") }
         addActionCard("Kosongkan antrian") { database.clearQueue(); showSettings(); toast("Antrian dikosongkan") }
@@ -396,6 +400,7 @@ class MainActivity : Activity() {
         searchGeneration++
         karaokeProvider.shutdown()
         database.close()
+        if (::updateChecker.isInitialized) updateChecker.shutdown()
         super.onDestroy()
     }
 }
