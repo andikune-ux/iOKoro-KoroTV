@@ -235,7 +235,7 @@ class MainActivity : Activity() {
         card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         if (removable) card.addView(actionButton("HAPUS") { database.removeFromQueue(item.position); showQueue() })
         if (favorite) card.addView(actionButton("HAPUS") { database.removeFavorite(item.videoId); showFavorites() })
-        val lp = LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, 8)
         content.addView(card, lp)
     }
