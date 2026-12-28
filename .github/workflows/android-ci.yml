@@ -70,17 +70,46 @@ jobs:
             echo "Signing secrets tidak tersedia; membangun APK debug untuk validasi PR."
             exit 0
           fi
-          test -n "${ANDROID_KEYSTORE_PASSWORD:-}"
-          test -n "${ANDROID_KEY_ALIAS:-}"
-          test -n "${ANDROID_KEY_PASSWORD:-}"
+
+          # Normalize clipboard-added line endings before decoding or exporting secrets.
+          KEYSTORE_B64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')"
+          STORE_PASS="$(printf '%s' "${ANDROID_KEYSTORE_PASSWORD:-}" | tr -d '\r\n')"
+          KEY_ALIAS="$(printf '%s' "${ANDROID_KEY_ALIAS:-}" | tr -d '\r\n')"
+          KEY_PASS="$(printf '%s' "${ANDROID_KEY_PASSWORD:-}" | tr -d '\r\n')"
+          EXPECTED_CERT="$(printf '%s' "${ANDROID_CERT_SHA256:-}" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+
+          test -n "$STORE_PASS"
+          test -n "$KEY_ALIAS"
+          test -n "$KEY_PASS"
+          test -n "$EXPECTED_CERT"
+
           KEYSTORE="$RUNNER_TEMP/iokorokorotv-release.p12"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
-          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
-          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
-          echo "ANDROID_SIGNING_READY=true" >> "$GITHUB_ENV"
+
+          # Validate the exact keystore, alias, store password, private-key password,
+          # and certificate fingerprint before Gradle starts packaging.
+          keytool -list -v -storetype PKCS12 -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+          keytool -certreq -storetype PKCS12 -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+            -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/signing-check.csr" >/dev/null
+          ACTUAL_CERT="$(keytool -list -v -storetype PKCS12 -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASS" -alias "$KEY_ALIAS" | \
+            awk -F': ' '/SHA256:/{gsub(/:/, "", $2); print tolower($2); exit}')"
+          if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
+            echo "::error::Sertifikat keystore tidak cocok dengan ANDROID_CERT_SHA256."
+            exit 1
+          fi
+
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE"
+            echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASS"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASS"
+            echo "ANDROID_SIGNING_READY=true"
+          } >> "$GITHUB_ENV"
+          echo "Keystore, alias, password, dan fingerprint berhasil divalidasi."
       - name: Build APK
         shell: bash
         run: |
