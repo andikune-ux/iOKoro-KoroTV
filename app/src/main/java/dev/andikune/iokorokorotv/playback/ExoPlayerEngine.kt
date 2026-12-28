@@ -5,6 +5,7 @@ import android.view.SurfaceView
 import com.google.android.exoplayer2.ExoPlayer
 import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.SimpleExoPlayer
+import com.google.android.exoplayer2.C
 
 /** ExoPlayer 2.19.1 engine. Loaded only on API 16 and newer. */
 class ExoPlayerEngine(context: Context) : PlaybackEngine {
@@ -26,4 +27,10 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
     override fun stop() { player.stop(); player.clearMediaItems() }
     override fun release() { player.release() }
     override fun isPlaying(): Boolean = player.isPlaying
+    override fun durationMs(): Long = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+    override fun positionMs(): Long = player.currentPosition.coerceAtLeast(0L)
+    override fun seekTo(positionMs: Long) {
+        val duration = durationMs()
+        player.seekTo(if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L))
+    }
 }
