@@ -10,6 +10,7 @@ import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Future
 import java.util.Locale
 
 data class ResolvedKaraokeStream(
@@ -27,6 +28,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     @Volatile private var initialized = false
     private val searchCache = HashMap<String, Pair<Long, List<KaraokeSearchResult>>>()
+    @Volatile private var searchTask: Future<*>? = null
 
     @Synchronized
     private fun initializeExtractor() {
@@ -77,6 +79,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
     }
 
     override fun search(query: String, callback: (Result<List<KaraokeSearchResult>>) -> Unit) {
+        cancelSearch()
         val cacheKey = query.trim().toLowerCase(Locale.ROOT)
         val cached = synchronized(searchCache) { searchCache[cacheKey] }
         if (cached != null && System.currentTimeMillis() - cached.first < SEARCH_CACHE_TTL_MS) {
@@ -88,7 +91,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
             callback(Result.success(emptyList()))
             return
         }
-        executor.execute {
+        searchTask = executor.submit {
             val result = runCatching {
                 initializeExtractor()
                 val service = NewPipe.getService("YouTube")
@@ -157,7 +160,15 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
         }
     }
 
-    fun shutdown() { executor.shutdownNow() }
+    fun cancelSearch() {
+        searchTask?.cancel(true)
+        searchTask = null
+    }
+
+    fun shutdown() {
+        cancelSearch()
+        executor.shutdownNow()
+    }
 
     companion object {
         private const val SEARCH_CACHE_TTL_MS = 5 * 60 * 1000L
