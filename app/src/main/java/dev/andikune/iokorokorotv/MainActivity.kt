@@ -339,13 +339,20 @@ class MainActivity : Activity() {
         dialog.window?.attributes = dialog.window?.attributes?.apply { dimAmount = 0.72f }
         dialog.setCancelable(true)
         downloadDialog = dialog
+        val activeDownload = downloadCurrentState == UpdateDownloadService.STATE_DOWNLOADING ||
+            downloadCurrentState == UpdateDownloadService.STATE_PAUSED
+        downloadPauseButton?.visibility = if (activeDownload) View.VISIBLE else View.GONE
+        downloadCancelButton?.visibility = if (activeDownload) View.VISIBLE else View.GONE
+        downloadInstallButton?.visibility = if (downloadCurrentState == UpdateDownloadService.STATE_COMPLETED) View.VISIBLE else View.GONE
         dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(560)),
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        downloadPauseButton?.requestFocus()
+        if (downloadCurrentState == UpdateDownloadService.STATE_COMPLETED) downloadInstallButton?.requestFocus()
+        else if (downloadCurrentState == UpdateDownloadService.STATE_DOWNLOADING || downloadCurrentState == UpdateDownloadService.STATE_PAUSED) downloadPauseButton?.requestFocus()
+        else footer.requestFocus()
         KoroMotion.animateIn(outer, 0L, 12f)
     }
 
