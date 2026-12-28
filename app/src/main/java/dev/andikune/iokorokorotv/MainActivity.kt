@@ -139,26 +139,38 @@ class MainActivity : Activity() {
             setPadding(ui.dp(34), ui.dp(28), ui.dp(34), ui.dp(28))
             setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(91, 54, 174), Color.rgb(27, 116, 166))).apply { cornerRadius = ui.dp(26).toFloat() })
         }
-        hero.addView(label("Karaoke Pilihan Hari Ini", 30, Color.WHITE, true))
-        hero.addView(label("Pilih lagu dan mulai bernyanyi", 18, KoroTheme.textPrimary, false))
-        hero.addView(label("Karaoke • Instrumental • Minus One • Backing Track", 13, Color.WHITE, false))
+        hero.addView(label("iOKORO • KARAOKE ENTERTAINMENT", 12, Color.rgb(224, 210, 255), true))
+        hero.addView(label("Waktunya bernyanyi.", 30, Color.WHITE, true))
+        hero.addView(label("Temukan lagu favorit, susun antrean, lalu nikmati karaoke di layar besar.", 16, KoroTheme.textPrimary, false))
+        hero.addView(label("KARAOKE  •  INSTRUMENTAL  •  MINUS ONE", 12, Color.WHITE, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(10)) })
+        val heroActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        heroActions.addView(actionButton("⌕  Cari lagu") { showSection(1) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
+        heroActions.addView(actionButton("♫  Buka antrean") { showSection(2) }.apply { setTextColor(Color.WHITE); setBackgroundDrawable(focusBackground(KoroTheme.accentPressed, 14)) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.dp(8) })
+        hero.addView(heroActions)
         content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        addSectionTitle("Mulai Cari Lagu")
-        addActionCard("Cari katalog karaoke") { showSection(1) }
-        addSectionTitle("Antrian Berikutnya")
         val queue = database.getQueue()
-        if (queue.isEmpty()) addEmptyCard("Belum ada lagu dalam antrian.")
-        else queue.take(3).forEach { addStoredItem(it, false) }
-        addSectionTitle("Terakhir Diputar")
+        val favorites = database.getFavorites()
         val history = database.getHistory()
-        if (history.isEmpty()) addEmptyCard("Belum ada riwayat pemutaran.")
+        val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        metrics.addView(metricCard("ANTREAN", queue.size.toString()), LinearLayout.LayoutParams(0, ui.dp(76), 1f).apply { rightMargin = ui.dp(6) })
+        metrics.addView(metricCard("FAVORIT", favorites.size.toString()), LinearLayout.LayoutParams(0, ui.dp(76), 1f).apply { leftMargin = ui.dp(3); rightMargin = ui.dp(3) })
+        metrics.addView(metricCard("RIWAYAT", history.size.toString()), LinearLayout.LayoutParams(0, ui.dp(76), 1f).apply { leftMargin = ui.dp(6) })
+        content.addView(metrics, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        addSectionTitle("Antrian Berikutnya")
+        addSectionSubtitle("Lagu yang siap diputar setelah ini")
+        if (queue.isEmpty()) addEmptyCard("Antrean masih kosong. Cari lagu untuk memulai.")
+        else queue.take(3).forEach { addStoredItem(it, false) }
+        addSectionTitle("Baru Diputar")
+        addSectionSubtitle("Lanjutkan sesi karaoke terakhir")
+        if (history.isEmpty()) addEmptyCard("Riwayat pemutaran akan muncul di sini.")
         else history.take(4).forEach { addStoredItem(it, true) }
     }
 
     private fun showSearch() {
         activeSection = 1
         content.removeAllViews()
-        addSectionTitle("Cari Lagu Karaoke")
+        addSectionTitle("Temukan lagu")
+        addSectionSubtitle("Cari judul atau penyanyi. Hasil difokuskan pada karaoke, instrumental, dan minus one.")
         val input = EditText(this).apply {
             hint = "Masukkan judul lagu atau penyanyi"
             inputType = InputType.TYPE_CLASS_TEXT
@@ -208,7 +220,7 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(16))
-            setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
+            setBackgroundDrawable(focusBackground(KoroTheme.surface, 18))
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -285,10 +297,11 @@ class MainActivity : Activity() {
     private fun showQueue() {
         activeSection = 2
         content.removeAllViews()
-        addSectionTitle("Antrian Pemutaran")
         val items = database.getQueue()
-        if (items.isEmpty()) addEmptyCard("Antrian kosong. Tambahkan lagu dari menu Cari Lagu.")
-        else addActionCard("PUTAR SELURUH ANTRIAN") { playQueueItem(items, 0) }
+        addSectionTitle("Antrean pemutaran")
+        addSectionSubtitle("${items.size} lagu menunggu giliran")
+        if (items.isEmpty()) addEmptyCard("Antrean masih kosong. Tambahkan lagu dari halaman Cari Lagu.")
+        else addActionCard("▶  Putar seluruh antrean") { playQueueItem(items, 0) }
         items.forEach { item ->
             addStoredItem(item, false, true)
         }
@@ -298,9 +311,10 @@ class MainActivity : Activity() {
     private fun showFavorites() {
         activeSection = 3
         content.removeAllViews()
-        addSectionTitle("Lagu Favorit")
         val items = database.getFavorites()
-        if (items.isEmpty()) addEmptyCard("Belum ada lagu favorit. Simpan lagu dari hasil pencarian.")
+        addSectionTitle("Koleksi favorit")
+        addSectionSubtitle("${items.size} lagu tersimpan untuk sesi karaoke berikutnya")
+        if (items.isEmpty()) addEmptyCard("Belum ada favorit. Simpan lagu dari hasil pencarian.")
         items.forEach { addStoredItem(it, false, false, true) }
     }
 
@@ -308,10 +322,13 @@ class MainActivity : Activity() {
         activeSection = 4
         content.removeAllViews()
         addSectionTitle("Pengaturan")
-        addActionCard("Periksa pembaruan aplikasi") { updateChecker.check(showUpToDate = true, force = true) }
-        addEmptyCard("Pemutaran menggunakan pemutar internal iOKoro-KoroTV. Sumber pencarian dan resolusi stream menggunakan NewPipe Extractor.")
+        addSectionSubtitle("Kelola aplikasi dan sesi karaoke")
+        addActionCard("↻  Periksa pembaruan aplikasi") { updateChecker.check(showUpToDate = true, force = true) }
+        addSectionTitle("Tentang pemutaran")
+        addEmptyCard("Audio dan video diputar melalui pemutar internal iOKoro-KoroTV. NewPipe Extractor digunakan untuk pencarian dan resolusi stream.")
+        addSectionTitle("Kelola data")
         addActionCard("Hapus riwayat pemutaran") { database.clearHistory(); showSettings(); toast("Riwayat dihapus") }
-        addActionCard("Kosongkan antrian") { database.clearQueue(); showSettings(); toast("Antrian dikosongkan") }
+        addActionCard("Kosongkan antrean") { database.clearQueue(); showSettings(); toast("Antrean dikosongkan") }
     }
 
     private fun addStoredItem(item: QueueItem, history: Boolean, removable: Boolean = false, favorite: Boolean = false) {
@@ -370,6 +387,22 @@ class MainActivity : Activity() {
         content.addView(card, lp)
     }
 
+    private fun addSectionSubtitle(text: String) {
+        content.addView(label(text, 13, KoroTheme.textSecondary, false).apply {
+            setPadding(0, 0, 0, ui.dp(10))
+        })
+    }
+
+    private fun metricCard(caption: String, value: String): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 16))
+            addView(label(value, 22, KoroTheme.textPrimary, true).apply { gravity = Gravity.CENTER })
+            addView(label(caption, 10, KoroTheme.textSecondary, true).apply { gravity = Gravity.CENTER })
+        }
+
     private fun addActionCard(text: String, click: () -> Unit) {
         val view = actionButton(text, click)
         content.addView(view, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
@@ -398,7 +431,7 @@ class MainActivity : Activity() {
         }
 
     private fun addSectionTitle(title: String) {
-        content.addView(label(title, 25, KoroTheme.textPrimary, true).apply { setPadding(0, ui.dp(22), 0, ui.dp(12)) })
+        content.addView(label(title, 24, KoroTheme.textPrimary, true).apply { setPadding(0, ui.dp(22), 0, ui.dp(5)) })
     }
 
     private fun addEmptyCard(message: String) {
