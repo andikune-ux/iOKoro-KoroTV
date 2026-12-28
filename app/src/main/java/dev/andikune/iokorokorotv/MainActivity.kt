@@ -160,7 +160,7 @@ class MainActivity : Activity() {
         hero.addView(label("KARAOKE  •  INSTRUMENTAL  •  MINUS ONE", 12, Color.WHITE, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(10)) })
         val heroActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         heroActions.addView(actionButton("⌕  Cari lagu") { focusSearchField() }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
-        heroActions.addView(actionButton("♫  Buka antrean") { showSection(2) }.apply { setTextColor(Color.WHITE); setBackgroundDrawable(focusBackground(KoroTheme.accentPressed, 14)) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.dp(8) })
+        heroActions.addView(actionButton("♫  Buka antrean") { showSection(1) }.apply { setTextColor(Color.WHITE); setBackgroundDrawable(focusBackground(KoroTheme.accentPressed, 14)) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.dp(8) })
         if (ui.isCompactPhone) {
             val heroActionScroll = HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
