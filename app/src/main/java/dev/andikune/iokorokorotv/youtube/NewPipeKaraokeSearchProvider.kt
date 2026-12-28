@@ -159,7 +159,13 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 val info = StreamInfo.getInfo(sourceUrl)
                 val maxPreferredHeight = if (Build.VERSION.SDK_INT < 16) 480 else 1080
                 val candidates = info.videoStreams.filter {
-                    it.isUrl && it.content.startsWith("http", true) && !it.isVideoOnly()
+                    it.isUrl && it.content.startsWith("http", true) && !it.isVideoOnly() &&
+                        if (Build.VERSION.SDK_INT < 16) {
+                            it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP ||
+                                it.deliveryMethod == DeliveryMethod.HLS
+                        } else {
+                            it.deliveryMethod != DeliveryMethod.TORRENT
+                        }
                 }
                 val stream = candidates.minWithOrNull(
                     compareBy<VideoStream>(
