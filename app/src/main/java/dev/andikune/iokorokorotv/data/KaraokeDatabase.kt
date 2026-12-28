@@ -5,6 +5,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
+data class QueueItem(val position: Long, val videoId: String, val title: String, val channel: String)
+
 /** Persistent queue and favorites storage, compatible with legacy Android SQLite. */
 class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro.db", null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
@@ -21,6 +23,24 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
         writableDatabase.insert("queue", null, values)
     }
 
+    fun getQueue(): List<QueueItem> {
+        val result = ArrayList<QueueItem>()
+        readableDatabase.query("queue", arrayOf("position", "video_id", "title", "channel"), null, null, null, null, "position ASC").use { cursor ->
+            while (cursor.moveToNext()) {
+                result.add(QueueItem(cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3)))
+            }
+        }
+        return result
+    }
+
+    fun removeFromQueue(position: Long) {
+        writableDatabase.delete("queue", "position=?", arrayOf(position.toString()))
+    }
+
+    fun clearQueue() {
+        writableDatabase.delete("queue", null, null)
+    }
+
     fun addFavorite(videoId: String, title: String, channel: String) {
         val values = ContentValues().apply {
             put("video_id", videoId); put("title", title); put("channel", channel)
@@ -30,5 +50,11 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
 
     fun removeFavorite(videoId: String) {
         writableDatabase.delete("favorites", "video_id=?", arrayOf(videoId))
+    }
+
+    fun isFavorite(videoId: String): Boolean {
+        readableDatabase.query("favorites", arrayOf("video_id"), "video_id=?", arrayOf(videoId), null, null, null).use {
+            return it.moveToFirst()
+        }
     }
 }
