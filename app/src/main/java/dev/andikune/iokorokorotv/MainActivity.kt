@@ -283,6 +283,7 @@ class MainActivity : Activity() {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
+        keepFocusedChildVisible(actionsScroll, actions)
         card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.dp(12))
@@ -425,6 +426,7 @@ class MainActivity : Activity() {
                     descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
                 }
                 actionScroll.addView(actions)
+                keepFocusedChildVisible(actionScroll, actions)
                 card.addView(actionScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(52)))
             } else {
                 card.addView(actions)
@@ -433,6 +435,26 @@ class MainActivity : Activity() {
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.dp(10))
         content.addView(card, lp)
+    }
+
+    private fun keepFocusedChildVisible(scroll: HorizontalScrollView, container: ViewGroup) {
+        fun bind(view: View) {
+            if (view.isFocusable) {
+                view.setOnFocusChangeListener { focused, hasFocus ->
+                    if (hasFocus) {
+                        scroll.post {
+                            val rect = android.graphics.Rect(0, 0, focused.width, focused.height)
+                            scroll.offsetDescendantRectToMyCoords(focused, rect)
+                            scroll.smoothScrollTo((rect.left - ui.dp(12)).coerceAtLeast(0), 0)
+                        }
+                    }
+                }
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) bind(view.getChildAt(index))
+            }
+        }
+        bind(container)
     }
 
     private fun addSectionSubtitle(text: String) {
