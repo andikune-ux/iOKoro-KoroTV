@@ -1,6 +1,6 @@
 package dev.andikune.iokorokorotv.youtube
 
-/** Search adapter boundary. A real YouTube resolver will be added after API/licensing review. */
+/** Search adapter contract; playback and stream resolution stay in the internal player pipeline. */
 interface KaraokeSearchProvider {
     fun search(query: String, callback: (Result<List<KaraokeSearchResult>>) -> Unit)
 }
@@ -29,12 +29,18 @@ object KaraokeQuery {
     }
 
     fun classify(title: String): MatchType {
-        val value = title.toLowerCase(java.util.Locale.ROOT)
+        val normalized = title.toLowerCase(java.util.Locale.ROOT)
+            .replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ")
+            .trim()
         return when {
-            listOf("karaoke", "no vocal", "sing along").any { value.contains(it) } -> MatchType.KARAOKE
-            listOf("instrumental", "instrumen").any { value.contains(it) } -> MatchType.INSTRUMENTAL
-            listOf("minus one", "minusone").any { value.contains(it) } -> MatchType.MINUS_ONE
-            listOf("backing track", "backingtrack").any { value.contains(it) } -> MatchType.BACKING_TRACK
+            listOf("karaoke", "no vocal", "no vocals", "without vocal", "sing along", "tanpa vokal", "tanpa vocal")
+                .any { normalized.contains(it) } -> MatchType.KARAOKE
+            listOf("instrumental", "instrument", "instrumen", "piano only")
+                .any { normalized.contains(it) } -> MatchType.INSTRUMENTAL
+            listOf("minus one", "minusone", "minus 1", "minus1")
+                .any { normalized.contains(it) } -> MatchType.MINUS_ONE
+            listOf("backing track", "backingtrack", "backing")
+                .any { normalized.contains(it) } -> MatchType.BACKING_TRACK
             else -> MatchType.OTHER
         }
     }
