@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "dev.andikune.iokorokorotv"
         minSdk = 14
-        targetSdk = 28
+        targetSdk = 34
         versionCode = 1
         versionName = "0.1.0"
         multiDexEnabled = true
