@@ -25,10 +25,13 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
 
     fun getQueue(): List<QueueItem> {
         val result = ArrayList<QueueItem>()
-        readableDatabase.query("queue", arrayOf("position", "video_id", "title", "channel"), null, null, null, null, "position ASC").use { cursor ->
+        val cursor = readableDatabase.query("queue", arrayOf("position", "video_id", "title", "channel"), null, null, null, null, "position ASC")
+        try {
             while (cursor.moveToNext()) {
                 result.add(QueueItem(cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3)))
             }
+        } finally {
+            cursor.close()
         }
         return result
     }
@@ -53,8 +56,11 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
     }
 
     fun isFavorite(videoId: String): Boolean {
-        readableDatabase.query("favorites", arrayOf("video_id"), "video_id=?", arrayOf(videoId), null, null, null).use {
-            return it.moveToFirst()
+        val cursor = readableDatabase.query("favorites", arrayOf("video_id"), "video_id=?", arrayOf(videoId), null, null, null)
+        return try {
+            cursor.moveToFirst()
+        } finally {
+            cursor.close()
         }
     }
 }
