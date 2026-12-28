@@ -66,7 +66,17 @@ class PersistentPlayerPanel(
             typeface = Typeface.DEFAULT_BOLD
         }, LayoutParams(-1, ui.dp(28)))
 
-        val videoFrame = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
+        val videoFrame = object : FrameLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val measuredWidth = MeasureSpec.getSize(widthMeasureSpec)
+                val desiredHeight = (measuredWidth * 9f / 16f).toInt()
+                val resolvedHeight = resolveSize(desiredHeight, heightMeasureSpec)
+                setMeasuredDimension(measuredWidth, resolvedHeight)
+                val childWidth = MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY)
+                val childHeight = MeasureSpec.makeMeasureSpec(resolvedHeight, MeasureSpec.EXACTLY)
+                for (index in 0 until childCount) getChildAt(index).measure(childWidth, childHeight)
+            }
+        }.apply { setBackgroundColor(Color.BLACK) }
         surface = SurfaceView(context).apply {
             isFocusable = false
             isFocusableInTouchMode = false
@@ -76,13 +86,12 @@ class PersistentPlayerPanel(
         placeholder = TextView(context).apply {
             text = "VIDEO KARAOKE\n\nPilih lagu untuk mulai memutar"
             gravity = Gravity.CENTER
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
             textSize = ui.sp(13f)
             setTextColor(KoroTheme.textSecondary)
             setBackgroundColor(0xFF090B11.toInt())
         }
         videoFrame.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
-        addView(videoFrame, LayoutParams(-1, ui.dp(190)))
+        addView(videoFrame, LayoutParams(-1, -2))
         playback.attach(surface)
 
         titleLabel.text = "Belum ada lagu diputar"
