@@ -8,9 +8,11 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
+import android.widget.HorizontalScrollView
 import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -69,6 +71,7 @@ class PlayerActivity : Activity() {
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val surface = SurfaceView(this).apply {
             isClickable = true
+            contentDescription = "Layar video. Ketuk untuk menampilkan kontrol saat fullscreen."
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> true
@@ -106,6 +109,8 @@ class PlayerActivity : Activity() {
         progress = SeekBar(this).apply {
             max = 1000
             isFocusable = true
+            isFocusableInTouchMode = true
+            contentDescription = "Posisi pemutaran"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(seekBar: SeekBar?) { userSeeking = true }
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {
@@ -130,7 +135,13 @@ class PlayerActivity : Activity() {
         actions.addView(playButton)
         actions.addView(action("BERIKUTNYA") { playQueueIndex(queueIndex + 1) })
         actions.addView(action("FULLSCREEN") { setFullscreen(!fullscreen) })
-        overlay.addView(actions)
+        val actionsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = true
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+        actionsScroll.addView(actions, HorizontalScrollView.LayoutParams(-2, -2))
+        overlay.addView(actionsScroll, LinearLayout.LayoutParams(-1, -2))
         val params = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
         root.addView(overlay, params)
         root.isFocusableInTouchMode = true
