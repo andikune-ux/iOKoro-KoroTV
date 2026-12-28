@@ -26,6 +26,7 @@ import java.util.Locale
 /** Internal iOKoro-KoroTV player. NewPipe is used only to resolve the source stream. */
 class PlayerActivity : Activity() {
     private lateinit var playback: PlaybackManager
+    private lateinit var ui: ResponsiveUi
     private lateinit var database: KaraokeDatabase
     private var playbackMessage: String? = null
     private lateinit var overlay: LinearLayout
@@ -69,6 +70,7 @@ class PlayerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ui = ResponsiveUi(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         database = KaraokeDatabase(this)
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
@@ -94,18 +96,21 @@ class PlayerActivity : Activity() {
 
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 18, 24, 18)
+            setPadding(ui.dp(24), ui.dp(18), ui.dp(24), ui.dp(18))
             setBackgroundColor(0xB5101030.toInt())
         }
         titleLabel = TextView(this).apply {
             text = intent.getStringExtra(EXTRA_TITLE) ?: "iOKoro-KoroTV"
-            textSize = 20f
+            textSize = ui.sp(20f)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(Color.WHITE)
         }
         overlay.addView(titleLabel)
         timeLabel = TextView(this).apply {
             text = "00:00 / 00:00"
-            textSize = 13f
+            textSize = ui.sp(13f)
+            maxLines = 2
             setTextColor(Color.WHITE)
         }
         overlay.addView(timeLabel)
@@ -195,17 +200,17 @@ class PlayerActivity : Activity() {
     private fun action(text: String, click: () -> Unit): TextView =
         TextView(this).apply {
             this.text = text
-            textSize = 14f
+            textSize = ui.sp(14f)
             setTextColor(Color.WHITE)
-            setPadding(18, 14, 18, 14)
+            setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14))
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
-            minHeight = 48
+            minHeight = ui.touchHeight(48)
             setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
                     setColor(0xFF854DFF.toInt())
-                    cornerRadius = 12f
+                    cornerRadius = ui.dp(12).toFloat()
                 })
                 addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
                     setColor(0xFF51408A.toInt())
