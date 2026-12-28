@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -233,7 +234,7 @@ class MainActivity : Activity() {
             isHorizontalScrollBarEnabled = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        actionsScroll.addView(actions, HorizontalScrollView.LayoutParams(-2, -2))
+        actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
         card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, 52)
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, 10)
