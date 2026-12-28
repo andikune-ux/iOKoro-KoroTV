@@ -73,9 +73,7 @@ class PlayerActivity : Activity() {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> true
                     MotionEvent.ACTION_UP -> {
-                        if (fullscreen) {
-                            if (controlsVisible) hideControls() else showControls()
-                        }
+                        if (fullscreen && !controlsVisible) showControls()
                         registerActivity()
                         true
                     }
