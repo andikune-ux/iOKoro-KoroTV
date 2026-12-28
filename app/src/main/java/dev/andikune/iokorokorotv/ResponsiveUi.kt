@@ -17,8 +17,18 @@ class ResponsiveUi(activity: Activity) {
         (activity.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
             Configuration.UI_MODE_TYPE_TELEVISION
 
-    val scale: Float = (widthDp / 960f).coerceIn(0.82f, 1.18f)
-        .let { if (isTelevision) it.coerceAtLeast(1f) else it }
+    val heightDp: Int = activity.resources.configuration.screenHeightDp
+        .takeIf { it > 0 }
+        ?: (activity.resources.displayMetrics.heightPixels / activity.resources.displayMetrics.density).roundToInt()
+
+    val isCompactPhone: Boolean = !isTelevision && widthDp < 760
+
+    // Phones use a denser layout; TVs retain larger typography and focus targets.
+    val scale: Float = if (isTelevision) {
+        (widthDp / 960f).coerceIn(1f, 1.22f)
+    } else {
+        (widthDp / 960f).coerceIn(0.68f, 0.94f)
+    }
 
     fun dp(value: Int): Int = (value * scale).roundToInt().coerceAtLeast(1)
 
