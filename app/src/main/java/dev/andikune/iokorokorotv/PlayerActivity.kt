@@ -34,6 +34,7 @@ class PlayerActivity : Activity() {
     private lateinit var timeLabel: TextView
     private lateinit var playButton: TextView
     private lateinit var titleLabel: TextView
+    private lateinit var queueStatusLabel: TextView
     private val karaokeProvider = NewPipeKaraokeSearchProvider()
     private var queueIds: ArrayList<String> = arrayListOf()
     private var queueTitles: ArrayList<String> = arrayListOf()
@@ -127,15 +128,14 @@ class PlayerActivity : Activity() {
             setTextColor(KoroTheme.textSecondary)
         }
         overlay.addView(timeLabel)
-        overlay.addView(TextView(this).apply {
-            val count = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS)?.size ?: 0
-            val current = intent.getIntExtra(EXTRA_QUEUE_INDEX, -1)
-            text = if (current >= 0 && count > 0) "ANTREAN • ${current + 1} / $count" else "PUTARAN LANGSUNG"
+        queueStatusLabel = TextView(this).apply {
+            text = "PUTARAN LANGSUNG"
             textSize = ui.sp(10f)
             setTextColor(Color.rgb(196, 170, 255))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setPadding(0, ui.dp(8), 0, ui.dp(2))
-        })
+        }
+        overlay.addView(queueStatusLabel)
         progress = SeekBar(this).apply {
             max = 1000
             isFocusable = true
@@ -187,6 +187,7 @@ class PlayerActivity : Activity() {
         queueIds = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS) ?: arrayListOf()
         queueTitles = intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES) ?: arrayListOf()
         queueIndex = intent.getIntExtra(EXTRA_QUEUE_INDEX, -1)
+        updateQueueStatus()
         currentVideoId = intent.getStringExtra(EXTRA_VIDEO_ID)
         currentChannelName = intent.getStringExtra(EXTRA_CHANNEL).orEmpty()
         pendingHistoryRecord = !currentVideoId.isNullOrBlank()
@@ -258,12 +259,22 @@ class PlayerActivity : Activity() {
             setOnClickListener { click(); registerActivity() }
         }
 
+    private fun updateQueueStatus() {
+        if (!::queueStatusLabel.isInitialized) return
+        queueStatusLabel.text = if (queueIndex >= 0 && queueIds.isNotEmpty()) {
+            "ANTREAN • ${queueIndex + 1} / ${queueIds.size}"
+        } else {
+            "PUTARAN LANGSUNG"
+        }
+    }
+
     private fun playQueueIndex(index: Int) {
         if (resolvingQueueItem) return
         if (index !in queueIds.indices) {
             if (queueIds.isNotEmpty() && index >= queueIds.size) {
-                playbackMessage = "Antrian selesai."
+                playbackMessage = "Antrean selesai."
                 timeLabel.text = playbackMessage
+                queueStatusLabel.text = "ANTREAN SELESAI"
             }
             return
         }
@@ -277,6 +288,7 @@ class PlayerActivity : Activity() {
                 resolvingQueueItem = false
                 result.onSuccess { stream ->
                     queueIndex = index
+                    updateQueueStatus()
                     currentVideoId = queueIds[index]
                     currentChannelName = stream.channelName
                     pendingHistoryRecord = true
