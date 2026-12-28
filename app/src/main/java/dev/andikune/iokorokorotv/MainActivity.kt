@@ -3,6 +3,9 @@ package dev.andikune.iokorokorotv
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -34,7 +37,7 @@ class MainActivity : Activity() {
     private val accent = KoroTheme.accent
     private lateinit var content: LinearLayout
     private lateinit var navItems: List<TextView>
-    private lateinit var settingsIcon: TextView
+    private lateinit var settingsIcon: KoroGearIconView
     private var activeSection = 0
     private var searchGeneration = 0
     private var activeSearchInput: EditText? = null
@@ -113,13 +116,13 @@ class MainActivity : Activity() {
         }
         navScroll.addView(navContainer)
         header.addView(navScroll, LinearLayout.LayoutParams(0, ui.dp(54), 1f))
-        settingsIcon = label("⚙", 23, KoroTheme.textSecondary, true).apply {
-            gravity = Gravity.CENTER
+        settingsIcon = KoroGearIconView(this).apply {
             contentDescription = "Pengaturan"
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
-            setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
+            setPadding(ui.dp(13), ui.dp(13), ui.dp(13), ui.dp(13))
+            setIconColor(KoroTheme.textSecondary)
             setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 16))
             setOnClickListener { showSection(3) }
         }
@@ -150,7 +153,7 @@ class MainActivity : Activity() {
             view.setTextColor(if (i == index) KoroTheme.textPrimary else KoroTheme.textSecondary)
             view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18))
         }
-        settingsIcon.setTextColor(if (index == 3) KoroTheme.textPrimary else KoroTheme.textSecondary)
+        settingsIcon.setIconColor(if (index == 3) KoroTheme.textPrimary else KoroTheme.textSecondary)
         settingsIcon.setBackgroundDrawable(focusBackground(if (index == 3) accent else Color.TRANSPARENT, 16))
         when (index) {
             0 -> showHome()
@@ -633,5 +636,46 @@ class MainActivity : Activity() {
         database.close()
         if (::updateChecker.isInitialized) updateChecker.shutdown()
         super.onDestroy()
+    }
+}
+
+
+private class KoroGearIconView(context: android.content.Context) : View(context) {
+    private val gearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private var iconColor: Int = KoroTheme.textSecondary
+
+    fun setIconColor(color: Int) {
+        iconColor = color
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val side = minOf(width, height).toFloat()
+        if (side <= 0f) return
+        val center = side / 2f
+        val outer = side * 0.43f
+        val inner = side * 0.31f
+        val radii = floatArrayOf(
+            0.78f, 0.78f, 1f, 1f, 1f, 0.78f, 0.78f, 0.78f,
+            0.78f, 0.78f, 1f, 1f, 1f, 0.78f, 0.78f, 0.78f,
+            0.78f, 0.78f, 1f, 1f, 1f, 0.78f, 0.78f, 0.78f,
+            0.78f, 0.78f, 1f, 1f, 1f, 0.78f, 0.78f, 0.78f
+        )
+        val gear = Path()
+        for (i in radii.indices) {
+            val angle = (Math.PI * 2.0 * i / radii.size) - Math.PI / 2.0
+            val radius = outer * radii[i]
+            val x = center + (kotlin.math.cos(angle) * radius).toFloat()
+            val y = center + (kotlin.math.sin(angle) * radius).toFloat()
+            if (i == 0) gear.moveTo(x, y) else gear.lineTo(x, y)
+        }
+        gear.close()
+        gearPaint.color = iconColor
+        canvas.drawPath(gear, gearPaint)
+        gearPaint.color = if (isSelected) KoroTheme.accent else KoroTheme.header
+        canvas.drawCircle(center, center, inner, gearPaint)
+        gearPaint.color = iconColor
+        canvas.drawCircle(center, center, side * 0.105f, gearPaint)
     }
 }
