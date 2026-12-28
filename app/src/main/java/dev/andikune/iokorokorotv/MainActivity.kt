@@ -148,7 +148,7 @@ class MainActivity : Activity() {
                                         16, Color.WHITE, true
                                     ).apply {
                                         setPadding(16, 14, 16, 14)
-                                        background = rounded(0xFF24244F.toInt(), 14)
+                                        setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
                                         isFocusable = true
                                         isClickable = true
                                         setOnClickListener {
