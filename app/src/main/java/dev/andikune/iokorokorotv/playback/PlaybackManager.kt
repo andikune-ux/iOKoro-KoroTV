@@ -21,4 +21,7 @@ class PlaybackManager(context: Context) {
     fun stop() = engine.stop()
     fun release() = engine.release()
     fun isPlaying(): Boolean = engine.isPlaying()
+    fun durationMs(): Long = engine.durationMs()
+    fun positionMs(): Long = engine.positionMs()
+    fun seekTo(positionMs: Long) = engine.seekTo(positionMs)
 }
