@@ -120,6 +120,9 @@ class MainActivity : Activity() {
                 isClickable = true
                 setBackgroundDrawable(focusBackground(if (index == 0) accent else Color.TRANSPARENT, 18))
                 setOnFocusChangeListener { focusedView, hasFocus ->
+                    focusedView.animate().scaleX(if (hasFocus) 1.045f else 1f)
+                        .scaleY(if (hasFocus) 1.045f else 1f)
+                        .setDuration(if (hasFocus) 155L else 190L).start()
                     if (hasFocus) {
                         navScroll.post {
                             val targetX = (focusedView.left - ui.dp(12)).coerceAtLeast(0)
@@ -198,9 +201,6 @@ class MainActivity : Activity() {
     private fun showHome() {
         activeSection = 0
         content.removeAllViews()
-        addSearchPanel(0)
-        addRecommendationsSection()
-        loadRecommendations()
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -226,6 +226,9 @@ class MainActivity : Activity() {
             hero.addView(heroActions)
         }
         content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        addSearchPanel(0)
+        addRecommendationsSection()
+        loadRecommendations()
         val queue = database.getQueue()
         val favorites = database.getFavorites()
         val history = database.getHistory()
@@ -242,6 +245,9 @@ class MainActivity : Activity() {
         addSectionSubtitle("Lanjutkan sesi karaoke terakhir")
         if (history.isEmpty()) addEmptyCard("Riwayat pemutaran akan muncul di sini.")
         else history.take(4).forEach { addStoredItem(it, true) }
+        for (index in 0 until content.childCount) {
+            KoroMotion.animateIn(content.getChildAt(index), index * 48L, ui.dp(10).toFloat())
+        }
     }
 
     private fun addSearchPanel(section: Int) {
@@ -360,6 +366,8 @@ class MainActivity : Activity() {
                 setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
                 setOnClickListener { resolveAndPlay(item) }
             }
+            KoroMotion.bindFocus(row, 1.025f)
+            KoroMotion.animateIn(row, recommendationItems.indexOf(item) * 42L, ui.dp(8).toFloat())
             val thumbnail = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 setBackgroundDrawable(rounded(KoroTheme.surfaceRaised, 9))
@@ -403,7 +411,10 @@ class MainActivity : Activity() {
             }.getOrNull()
             if (bitmap != null) {
                 mainHandler.post {
-                    if (!activityDestroyed && imageView.tag == url) imageView.setImageBitmap(bitmap)
+                    if (!activityDestroyed && imageView.tag == url) {
+                        imageView.setImageBitmap(bitmap)
+                        KoroMotion.reveal(imageView)
+                    }
                 }
             }
         }
@@ -728,6 +739,7 @@ class MainActivity : Activity() {
             setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 16))
+            KoroMotion.bindFocus(this, 1.035f)
             setOnClickListener { click() }
         }
 
