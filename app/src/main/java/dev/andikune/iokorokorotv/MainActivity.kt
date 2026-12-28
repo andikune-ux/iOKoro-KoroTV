@@ -81,6 +81,8 @@ class MainActivity : Activity() {
             isFillViewport = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             isSmoothScrollingEnabled = true
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            clipChildren = false
         }
         val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = listOf("⌂ Beranda", "⌕ Cari Lagu", "♫ Antrian", "♡ Favorit", "⚙ Pengaturan")
@@ -146,7 +148,17 @@ class MainActivity : Activity() {
         val heroActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         heroActions.addView(actionButton("⌕  Cari lagu") { showSection(1) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
         heroActions.addView(actionButton("♫  Buka antrean") { showSection(2) }.apply { setTextColor(Color.WHITE); setBackgroundDrawable(focusBackground(KoroTheme.accentPressed, 14)) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.dp(8) })
-        hero.addView(heroActions)
+        if (ui.isCompactPhone) {
+            val heroActionScroll = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+                clipToPadding = false
+            }
+            heroActionScroll.addView(heroActions, FrameLayout.LayoutParams(-2, -2))
+            hero.addView(heroActionScroll, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        } else {
+            hero.addView(heroActions)
+        }
         content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val queue = database.getQueue()
         val favorites = database.getFavorites()
@@ -370,6 +382,7 @@ class MainActivity : Activity() {
             isClickable = true
             setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
             setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 10))
+            contentDescription = "Putar ${item.title}"
         }
         details.addView(label(item.title, 16, KoroTheme.textPrimary, true).apply { maxLines = 2 })
         details.addView(label(item.channel, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(3), 0, 0) })
@@ -385,6 +398,7 @@ class MainActivity : Activity() {
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         if (removable) {
             val ordering = LinearLayout(this).apply {
