@@ -8,6 +8,7 @@ import android.view.SurfaceView
 class LegacyPlayerEngine : PlaybackEngine {
     private var player: MediaPlayer? = null
     private var surface: SurfaceView? = null
+    private var prepared = false
 
     override fun attachSurface(surface: SurfaceView) {
         this.surface = surface
@@ -20,25 +21,35 @@ class LegacyPlayerEngine : PlaybackEngine {
         player = next
         next.setAudioStreamType(AudioManager.STREAM_MUSIC)
         surface?.let { next.setDisplay(it.holder) }
-        next.setOnPreparedListener { it.start() }
-        next.setOnErrorListener { mp, _, _ -> mp.reset(); true }
+        next.setOnPreparedListener { prepared = true; it.start() }
+        next.setOnCompletionListener { prepared = true }
+        next.setOnErrorListener { mp, _, _ -> prepared = false; mp.reset(); true }
         try {
             next.setDataSource(url)
             next.prepareAsync()
         } catch (_: Exception) {
+            prepared = false
             next.release()
             if (player === next) player = null
         }
     }
 
     override fun pause() { if (isPlaying()) player?.pause() }
-    override fun resume() { try { player?.start() } catch (_: IllegalStateException) { } }
+    override fun resume() { try { if (prepared) player?.start() } catch (_: IllegalStateException) { } }
     override fun stop() {
         val old = player
         player = null
+        prepared = false
         try { old?.stop() } catch (_: Exception) { }
         old?.release()
     }
     override fun release() = stop()
     override fun isPlaying(): Boolean = try { player?.isPlaying == true } catch (_: IllegalStateException) { false }
+    override fun durationMs(): Long = try { if (prepared) (player?.duration ?: 0).toLong().coerceAtLeast(0L) else 0L } catch (_: IllegalStateException) { 0L }
+    override fun positionMs(): Long = try { if (prepared) (player?.currentPosition ?: 0).toLong().coerceAtLeast(0L) else 0L } catch (_: IllegalStateException) { 0L }
+    override fun seekTo(positionMs: Long) {
+        try {
+            if (prepared) player?.seekTo(positionMs.coerceIn(0L, durationMs()).toInt())
+        } catch (_: IllegalStateException) { }
+    }
 }
