@@ -9,6 +9,7 @@ import org.schabi.newpipe.extractor.downloader.Request as ExtractorRequest
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.concurrent.Executors
+import java.util.concurrent.ExecutorService
 
 data class ResolvedKaraokeStream(
     val streamUrl: String,
@@ -22,7 +23,7 @@ data class ResolvedKaraokeStream(
  * Playback remains owned by iOKoro-KoroTV's PlayerActivity and PlaybackManager.
  */
 class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     @Volatile private var initialized = false
 
     @Synchronized
@@ -136,6 +137,8 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
             callback(result)
         }
     }
+
+    fun shutdown() { executor.shutdownNow() }
 
     companion object {
         private const val USER_AGENT =
