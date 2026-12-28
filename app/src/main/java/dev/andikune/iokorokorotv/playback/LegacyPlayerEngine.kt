@@ -11,6 +11,7 @@ class LegacyPlayerEngine : PlaybackEngine {
     private var prepared = false
     private var completionListener: (() -> Unit)? = null
     private var errorListener: ((String) -> Unit)? = null
+    private var statusListener: ((String?) -> Unit)? = null
 
     override fun attachSurface(surface: SurfaceView) {
         this.surface = surface
@@ -23,11 +24,14 @@ class LegacyPlayerEngine : PlaybackEngine {
         player = next
         next.setAudioStreamType(AudioManager.STREAM_MUSIC)
         surface?.let { next.setDisplay(it.holder) }
-        next.setOnPreparedListener { prepared = true; it.start() }
+        statusListener?.invoke("Memuat stream…")
+        next.setOnPreparedListener { prepared = true; statusListener?.invoke(null); it.start() }
         next.setOnCompletionListener { prepared = true; completionListener?.invoke() }
         next.setOnErrorListener { mp, what, extra ->
             prepared = false
-            errorListener?.invoke("Pemutaran gagal (kode $what/$extra).")
+            val message = "Pemutaran gagal (kode $what/$extra)."
+            statusListener?.invoke(message)
+            errorListener?.invoke(message)
             mp.reset()
             true
         }
@@ -56,6 +60,7 @@ class LegacyPlayerEngine : PlaybackEngine {
     override fun positionMs(): Long = try { if (prepared) (player?.currentPosition ?: 0).toLong().coerceAtLeast(0L) else 0L } catch (_: IllegalStateException) { 0L }
     override fun setOnCompletionListener(listener: (() -> Unit)?) { completionListener = listener }
     override fun setOnErrorListener(listener: ((String) -> Unit)?) { errorListener = listener }
+    override fun setOnStatusListener(listener: ((String?) -> Unit)?) { statusListener = listener }
     override fun seekTo(positionMs: Long) {
         try {
             if (prepared) player?.seekTo(positionMs.coerceIn(0L, durationMs()).toInt())
