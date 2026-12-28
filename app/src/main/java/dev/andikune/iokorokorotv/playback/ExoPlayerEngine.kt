@@ -14,10 +14,15 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
     private val appContext = context.applicationContext
     private var completionListener: (() -> Unit)? = null
     private var errorListener: ((String) -> Unit)? = null
+    private var statusListener: ((String?) -> Unit)? = null
     private var player: ExoPlayer = SimpleExoPlayer.Builder(appContext).build().also { exoPlayer ->
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) completionListener?.invoke()
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> statusListener?.invoke("Memuat stream…")
+                    Player.STATE_READY -> statusListener?.invoke(null)
+                    Player.STATE_ENDED -> completionListener?.invoke()
+                }
             }
             override fun onPlayerError(error: PlaybackException) {
                 errorListener?.invoke(error.message ?: "Pemutaran stream gagal.")
@@ -44,6 +49,7 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
     override fun positionMs(): Long = player.currentPosition.coerceAtLeast(0L)
     override fun setOnCompletionListener(listener: (() -> Unit)?) { completionListener = listener }
     override fun setOnErrorListener(listener: ((String) -> Unit)?) { errorListener = listener }
+    override fun setOnStatusListener(listener: ((String?) -> Unit)?) { statusListener = listener }
     override fun seekTo(positionMs: Long) {
         val duration = durationMs()
         player.seekTo(if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L))
