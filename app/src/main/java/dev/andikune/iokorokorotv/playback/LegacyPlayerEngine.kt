@@ -12,6 +12,7 @@ class LegacyPlayerEngine : PlaybackEngine {
     private var surfaceCallback: SurfaceHolder.Callback? = null
     private var prepared = false
     private var playWhenReady = true
+    private var completed = false
     private var completionListener: (() -> Unit)? = null
     private var errorListener: ((String) -> Unit)? = null
     private var statusListener: ((String?) -> Unit)? = null
@@ -42,13 +43,19 @@ class LegacyPlayerEngine : PlaybackEngine {
         next.setAudioStreamType(AudioManager.STREAM_MUSIC)
         surface?.let { next.setDisplay(it.holder) }
         playWhenReady = true
+        completed = false
         statusListener?.invoke("Memuat stream…")
         next.setOnPreparedListener {
             prepared = true
             statusListener?.invoke(null)
             if (playWhenReady) it.start()
         }
-        next.setOnCompletionListener { prepared = true; completionListener?.invoke() }
+        next.setOnCompletionListener {
+            prepared = true
+            completed = true
+            playWhenReady = false
+            completionListener?.invoke()
+        }
         next.setOnErrorListener { mp, what, extra ->
             prepared = false
             playWhenReady = false
@@ -77,13 +84,20 @@ class LegacyPlayerEngine : PlaybackEngine {
     }
     override fun resume() {
         playWhenReady = true
-        try { if (prepared && !isPlaying()) player?.start() } catch (_: IllegalStateException) { }
+        try {
+            if (prepared && !isPlaying()) {
+                if (completed) player?.seekTo(0)
+                completed = false
+                player?.start()
+            }
+        } catch (_: IllegalStateException) { }
     }
     override fun stop() {
         val old = player
         player = null
         prepared = false
         playWhenReady = false
+        completed = false
         try { old?.stop() } catch (_: Exception) { }
         old?.release()
     }
