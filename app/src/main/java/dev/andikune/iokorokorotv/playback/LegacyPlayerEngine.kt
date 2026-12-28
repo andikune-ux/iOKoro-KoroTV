@@ -10,6 +10,7 @@ class LegacyPlayerEngine : PlaybackEngine {
     private var surface: SurfaceView? = null
     private var prepared = false
     private var completionListener: (() -> Unit)? = null
+    private var errorListener: ((String) -> Unit)? = null
 
     override fun attachSurface(surface: SurfaceView) {
         this.surface = surface
@@ -24,7 +25,12 @@ class LegacyPlayerEngine : PlaybackEngine {
         surface?.let { next.setDisplay(it.holder) }
         next.setOnPreparedListener { prepared = true; it.start() }
         next.setOnCompletionListener { prepared = true; completionListener?.invoke() }
-        next.setOnErrorListener { mp, _, _ -> prepared = false; mp.reset(); true }
+        next.setOnErrorListener { mp, what, extra ->
+            prepared = false
+            errorListener?.invoke("Pemutaran gagal (kode $what/$extra).")
+            mp.reset()
+            true
+        }
         try {
             next.setDataSource(url)
             next.prepareAsync()
@@ -49,6 +55,7 @@ class LegacyPlayerEngine : PlaybackEngine {
     override fun durationMs(): Long = try { if (prepared) (player?.duration ?: 0).toLong().coerceAtLeast(0L) else 0L } catch (_: IllegalStateException) { 0L }
     override fun positionMs(): Long = try { if (prepared) (player?.currentPosition ?: 0).toLong().coerceAtLeast(0L) else 0L } catch (_: IllegalStateException) { 0L }
     override fun setOnCompletionListener(listener: (() -> Unit)?) { completionListener = listener }
+    override fun setOnErrorListener(listener: ((String) -> Unit)?) { errorListener = listener }
     override fun seekTo(positionMs: Long) {
         try {
             if (prepared) player?.seekTo(positionMs.coerceIn(0L, durationMs()).toInt())
