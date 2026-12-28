@@ -15,12 +15,15 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import dev.andikune.iokorokorotv.playback.PlaybackManager
+import dev.andikune.iokorokorotv.data.KaraokeDatabase
 import dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider
 import java.util.Locale
 
 /** Internal iOKoro-KoroTV player. NewPipe is used only to resolve the source stream. */
 class PlayerActivity : Activity() {
     private lateinit var playback: PlaybackManager
+    private lateinit var database: KaraokeDatabase
+    private var playbackMessage: String? = null
     private lateinit var overlay: LinearLayout
     private lateinit var progress: SeekBar
     private lateinit var timeLabel: TextView
@@ -48,7 +51,7 @@ class PlayerActivity : Activity() {
                 } else {
                     progress.progress = 0
                 }
-                timeLabel.text = formatTime(position) + " / " + formatTime(duration)
+                timeLabel.text = playbackMessage ?: (formatTime(position) + " / " + formatTime(duration))
                 playButton.text = if (playback.isPlaying()) "JEDA" else "PUTAR"
             }
             handler.postDelayed(this, 500L)
@@ -58,6 +61,7 @@ class PlayerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        database = KaraokeDatabase(this)
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val surface = SurfaceView(this)
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
@@ -120,7 +124,7 @@ class PlayerActivity : Activity() {
         queueTitles = intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES) ?: arrayListOf()
         queueIndex = intent.getIntExtra(EXTRA_QUEUE_INDEX, -1)
         playback.setOnCompletionListener { runOnUiThread { playQueueIndex(queueIndex + 1) } }
-        playback.setOnErrorListener { message -> runOnUiThread { timeLabel.text = message } }
+        playback.setOnErrorListener { message -> runOnUiThread { playbackMessage = message; timeLabel.text = message } }
         handler.post(progressTicker)
 
         val url = intent.getStringExtra(EXTRA_MEDIA_URL)
@@ -139,8 +143,16 @@ class PlayerActivity : Activity() {
         }
 
     private fun playQueueIndex(index: Int) {
-        if (resolvingQueueItem || index !in queueIds.indices) return
+        if (resolvingQueueItem) return
+        if (index !in queueIds.indices) {
+            if (queueIds.isNotEmpty() && index >= queueIds.size) {
+                playbackMessage = "Antrian selesai."
+                timeLabel.text = playbackMessage
+            }
+            return
+        }
         resolvingQueueItem = true
+        playbackMessage = null
         titleLabel.text = queueTitles.getOrNull(index) ?: "Menyiapkan lagu…"
         timeLabel.text = "Menyiapkan lagu berikutnya…"
         karaokeProvider.resolve(queueIds[index]) { result ->
@@ -149,10 +161,12 @@ class PlayerActivity : Activity() {
                 result.onSuccess { stream ->
                     queueIndex = index
                     titleLabel.text = stream.title
+                    database.recordPlayback(queueIds[index], stream.title, stream.channelName)
                     playback.play(stream.streamUrl)
                     registerActivity()
                 }.onFailure { error ->
-                    timeLabel.text = error.message ?: "Lagu berikutnya gagal dimuat."
+                    playbackMessage = error.message ?: "Lagu berikutnya gagal dimuat."
+                    timeLabel.text = playbackMessage
                 }
             }
         }
@@ -213,6 +227,7 @@ class PlayerActivity : Activity() {
         handler.removeCallbacks(enterFullscreen)
         handler.removeCallbacks(progressTicker)
         if (::playback.isInitialized) playback.release()
+        if (::database.isInitialized) database.close()
         karaokeProvider.shutdown()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onDestroy()
