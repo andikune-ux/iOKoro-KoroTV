@@ -9,6 +9,7 @@ class LegacyPlayerEngine : PlaybackEngine {
     private var player: MediaPlayer? = null
     private var surface: SurfaceView? = null
     private var prepared = false
+    private var completionListener: (() -> Unit)? = null
 
     override fun attachSurface(surface: SurfaceView) {
         this.surface = surface
@@ -22,7 +23,7 @@ class LegacyPlayerEngine : PlaybackEngine {
         next.setAudioStreamType(AudioManager.STREAM_MUSIC)
         surface?.let { next.setDisplay(it.holder) }
         next.setOnPreparedListener { prepared = true; it.start() }
-        next.setOnCompletionListener { prepared = true }
+        next.setOnCompletionListener { prepared = true; completionListener?.invoke() }
         next.setOnErrorListener { mp, _, _ -> prepared = false; mp.reset(); true }
         try {
             next.setDataSource(url)
@@ -47,6 +48,7 @@ class LegacyPlayerEngine : PlaybackEngine {
     override fun isPlaying(): Boolean = try { player?.isPlaying == true } catch (_: IllegalStateException) { false }
     override fun durationMs(): Long = try { if (prepared) (player?.duration ?: 0).toLong().coerceAtLeast(0L) else 0L } catch (_: IllegalStateException) { 0L }
     override fun positionMs(): Long = try { if (prepared) (player?.currentPosition ?: 0).toLong().coerceAtLeast(0L) else 0L } catch (_: IllegalStateException) { 0L }
+    override fun setOnCompletionListener(listener: (() -> Unit)?) { completionListener = listener }
     override fun seekTo(positionMs: Long) {
         try {
             if (prepared) player?.seekTo(positionMs.coerceIn(0L, durationMs()).toInt())
