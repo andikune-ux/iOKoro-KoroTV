@@ -102,7 +102,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                     val extractor = service.getSearchExtractor(handler)
                     extractor.fetchPage()
                     var page = extractor.initialPage
-                    var pageNumber = 0
+                    var pageNumber = 1
                     while (pageNumber < MAX_PAGES_PER_QUERY) {
                         page.items.forEach { item ->
                             val type = KaraokeQuery.classify(item.name)
