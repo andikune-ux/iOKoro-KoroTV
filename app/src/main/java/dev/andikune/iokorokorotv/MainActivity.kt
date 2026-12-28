@@ -1,6 +1,7 @@
 package dev.andikune.iokorokorotv
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -8,26 +9,41 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.content.Intent
 import android.widget.Button
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import dev.andikune.iokorokorotv.data.KaraokeDatabase
+import dev.andikune.iokorokorotv.data.QueueItem
+import dev.andikune.iokorokorotv.youtube.KaraokeSearchResult
+import dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider
 
 class MainActivity : Activity() {
-    private val karaokeProvider = dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider()
+    private val karaokeProvider = NewPipeKaraokeSearchProvider()
+    private lateinit var database: KaraokeDatabase
     private val backgroundColor = Color.rgb(13, 14, 43)
     private val accent = Color.rgb(133, 61, 255)
     private lateinit var content: LinearLayout
+    private lateinit var navItems: List<TextView>
+    private var activeSection = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        database = KaraokeDatabase(this)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
             window.statusBarColor = backgroundColor
             window.navigationBarColor = backgroundColor
         }
         buildScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::content.isInitialized && activeSection == 2) showQueue()
+        if (::content.isInitialized && activeSection == 3) showFavorites()
+        if (::content.isInitialized && activeSection == 0) showHome()
     }
 
     private fun buildScreen() {
@@ -40,45 +56,44 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(22, 12, 22, 12)
+            setPadding(14, 8, 14, 8)
             setBackgroundColor(Color.rgb(16, 17, 49))
         }
-        header.addView(label("🎤 iOKoro-KoroTV", 23, Color.WHITE, true), LinearLayout.LayoutParams(0, 54, 1f))
-        listOf("⌂  Beranda", "⌕  Cari Lagu", "♫  Antrian", "♡  Favorit", "⚙").forEachIndexed { index, title ->
-            val item = label(title, 15, Color.WHITE, true).apply {
+        header.addView(label("🎤 iOKoro-KoroTV", 21, Color.WHITE, true), LinearLayout.LayoutParams(0, 54, 1f))
+        val titles = listOf("⌂ Beranda", "⌕ Cari Lagu", "♫ Antrian", "♡ Favorit", "⚙")
+        navItems = titles.mapIndexed { index, title ->
+            label(title, 14, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER
-                setPadding(12, 12, 12, 12)
+                setPadding(10, 10, 10, 10)
                 isFocusable = true
                 isClickable = true
-                setBackgroundDrawable(rounded(if (index == 0) accent else Color.TRANSPARENT, 22))
+                setBackgroundDrawable(rounded(if (index == 0) accent else Color.TRANSPARENT, 18))
                 setOnClickListener { showSection(index) }
-            }
-            header.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 48))
+            }.also { header.addView(it, LinearLayout.LayoutParams(-2, 46)) }
         }
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-
         val scroll = ScrollView(this)
-        content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(22, 18, 22, 24)
-        }
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 18, 22, 24) }
         scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(scroll, LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         setContentView(root)
         showHome()
     }
 
     private fun showSection(index: Int) {
+        activeSection = index
+        navItems.forEachIndexed { i, view -> view.setBackgroundDrawable(rounded(if (i == index) accent else Color.TRANSPARENT, 18)) }
         when (index) {
             0 -> showHome()
             1 -> showSearch()
-            2 -> showMessage("Antrean", "Lagu yang kamu tambahkan akan muncul di sini.")
-            3 -> showMessage("Favorit", "Lagu favorit akan tersimpan di perangkat ini.")
-            else -> showMessage("Pengaturan", "Pengaturan pemutaran dan tampilan akan tersedia di sini.")
+            2 -> showQueue()
+            3 -> showFavorites()
+            else -> showSettings()
         }
     }
 
     private fun showHome() {
+        activeSection = 0
         content.removeAllViews()
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -88,123 +103,164 @@ class MainActivity : Activity() {
         }
         hero.addView(label("Karaoke Pilihan Hari Ini", 30, Color.WHITE, true))
         hero.addView(label("Pilih lagu dan mulai bernyanyi", 18, Color.rgb(225, 218, 255), false))
-        hero.addView(label("Pencarian diprioritaskan untuk karaoke, instrumental, minus one dan backing track.", 13, Color.WHITE, false))
+        hero.addView(label("Karaoke • Instrumental • Minus One • Backing Track", 13, Color.WHITE, false))
         content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, 164)
-        addSectionTitle("Lagu Populer")
-        addEmptyCard("Cari lagu karaoke untuk mulai mengisi daftar populer.")
-        addSectionTitle("Kategori")
-        val categories = listOf("♫  Pop Indonesia", "♬  Dangdut", "🎸  Barat", "♧  Duet", "▣  Lagu Nostalgia")
-        val horizontal = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        categories.forEachIndexed { i, name ->
-            val colors = intArrayOf(0xFF6535C7.toInt(), 0xFFB12D91.toInt(), 0xFF285BC5.toInt(), 0xFF168F9F.toInt(), 0xFF9C7042.toInt())
-            val card = label(name, 17, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(22, 20, 22, 20)
-                setBackgroundDrawable(rounded(colors[i], 18))
-                isFocusable = true
-            }
-            row.addView(card, LinearLayout.LayoutParams(220, 82).apply { setMargins(0, 0, 12, 0) })
-        }
-        horizontal.addView(row)
-        content.addView(horizontal)
-        addSectionTitle("Lagu Terbaru")
-        addEmptyCard("Hasil karaoke akan ditampilkan di sini.")
+        addSectionTitle("Mulai Cari Lagu")
+        addActionCard("Cari katalog karaoke") { showSection(1) }
+        addSectionTitle("Antrian Berikutnya")
+        val queue = database.getQueue()
+        if (queue.isEmpty()) addEmptyCard("Belum ada lagu dalam antrian.")
+        else queue.take(3).forEach { addStoredItem(it, false) }
         addSectionTitle("Terakhir Diputar")
-        addEmptyCard("Belum ada riwayat pemutaran.")
+        val history = database.getHistory()
+        if (history.isEmpty()) addEmptyCard("Belum ada riwayat pemutaran.")
+        else history.take(4).forEach { addStoredItem(it, true) }
     }
 
     private fun showSearch() {
+        activeSection = 1
         content.removeAllViews()
         addSectionTitle("Cari Lagu Karaoke")
-        val input = android.widget.EditText(this).apply {
+        val input = EditText(this).apply {
             hint = "Masukkan judul lagu atau penyanyi"
-            setHintTextColor(0xFFB7B5D0.toInt())
-            setTextColor(Color.WHITE)
-            textSize = 18f
-            setSingleLine(true)
-            setPadding(18, 14, 18, 14)
+            setHintTextColor(0xFFB7B5D0.toInt()); setTextColor(Color.WHITE); textSize = 18f
+            setSingleLine(true); setPadding(18, 14, 18, 14)
             setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
         }
         content.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, 58)
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val searchButton = Button(this).apply {
-            text = "CARI KARAOKE"
-            isFocusable = true
-            setOnClickListener {
-                val query = input.text?.toString().orEmpty().trim()
-                if (query.isNotEmpty()) {
-                    results.removeAllViews()
-                    results.addView(label("Mencari lagu karaoke…", 15, Color.WHITE, false))
-                    karaokeProvider.search(query) { response ->
-                        runOnUiThread {
-                            results.removeAllViews()
-                            response.onSuccess { items ->
-                                if (items.isEmpty()) {
-                                    results.addView(label("Tidak ditemukan hasil yang cocok dengan kategori karaoke.", 15, Color.WHITE, false))
-                                } else items.forEach { item ->
-                                    val row = label(
-                                        "${item.title}\n${item.channelName} • ${item.matchType.name.replace('_', ' ')}",
-                                        16, Color.WHITE, true
-                                    ).apply {
-                                        setPadding(16, 14, 16, 14)
-                                        setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
-                                        isFocusable = true
-                                        isClickable = true
-                                        setOnClickListener {
-                                            results.addView(label("Menyiapkan stream: ${item.title}", 14, Color.WHITE, false))
-                                            karaokeProvider.resolve(item.videoId) { resolved ->
-                                                runOnUiThread {
-                                                    resolved.onSuccess { stream ->
-                                                        startActivity(
-                                                            Intent(this@MainActivity, PlayerActivity::class.java)
-                                                                .putExtra(PlayerActivity.EXTRA_MEDIA_URL, stream.streamUrl)
-                                                                .putExtra(PlayerActivity.EXTRA_TITLE, stream.title)
-                                                        )
-                                                    }.onFailure { error ->
-                                                        results.addView(label(error.message ?: "Stream tidak dapat diputar.", 14, 0xFFFF9B9B.toInt(), false))
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    results.addView(row, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                                }
-                            }.onFailure { error ->
-                                results.addView(label(error.message ?: "Pencarian gagal.", 15, 0xFFFF9B9B.toInt(), false))
-                            }
-                        }
+        val searchButton = actionButton("CARI KARAOKE") {
+            val query = input.text?.toString().orEmpty().trim()
+            if (query.isNotEmpty()) {
+                results.removeAllViews()
+                results.addView(label("Mencari lagu karaoke…", 15, Color.WHITE, false))
+                karaokeProvider.search(query) { response ->
+                    runOnUiThread {
+                        results.removeAllViews()
+                        response.onSuccess { items ->
+                            if (items.isEmpty()) results.addView(label("Tidak ditemukan hasil yang cocok dengan kategori karaoke.", 15, Color.WHITE, false))
+                            else items.forEach { addSearchResult(results, it) }
+                        }.onFailure { error -> results.addView(label(error.message ?: "Pencarian gagal.", 15, 0xFFFF9B9B.toInt(), false)) }
                     }
                 }
             }
         }
         content.addView(searchButton, LinearLayout.LayoutParams.MATCH_PARENT, 54)
-        content.addView(results, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        content.addView(results)
+        input.requestFocus()
     }
 
-    private fun showMessage(title: String, message: String) {
-        content.removeAllViews()
-        addSectionTitle(title)
-        addEmptyCard(message)
+    private fun addSearchResult(parent: LinearLayout, item: KaraokeSearchResult) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14, 12, 14, 12)
+            setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
+            isFocusable = true
+        }
+        card.addView(label(item.title, 16, Color.WHITE, true))
+        card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, 0xFFBDB9DA.toInt(), false))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(actionButton("PUTAR") { resolveAndPlay(item) }, LinearLayout.LayoutParams(0, 44, 1f))
+        actions.addView(actionButton("ANTRIKAN") {
+            database.addToQueue(item.videoId, item.title, item.channelName)
+            toast("Ditambahkan ke antrian")
+        }, LinearLayout.LayoutParams(0, 44, 1f))
+        actions.addView(actionButton(if (database.isFavorite(item.videoId)) "★" else "♡") {
+            if (database.isFavorite(item.videoId)) {
+                database.removeFavorite(item.videoId); toast("Dihapus dari favorit")
+            } else {
+                database.addFavorite(item.videoId, item.title, item.channelName); toast("Disimpan ke favorit")
+            }
+        }, LinearLayout.LayoutParams(0, 44, 1f))
+        card.addView(actions)
+        val lp = LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(0, 0, 0, 10)
+        parent.addView(card, lp)
     }
+
+    private fun resolveAndPlay(item: KaraokeSearchResult) {
+        toast("Menyiapkan stream…")
+        karaokeProvider.resolve(item.videoId) { resolved ->
+            runOnUiThread {
+                resolved.onSuccess { stream ->
+                    database.recordPlayback(item.videoId, stream.title, stream.channelName)
+                    startActivity(Intent(this, PlayerActivity::class.java)
+                        .putExtra(PlayerActivity.EXTRA_MEDIA_URL, stream.streamUrl)
+                        .putExtra(PlayerActivity.EXTRA_TITLE, stream.title)
+                        .putExtra(PlayerActivity.EXTRA_VIDEO_ID, item.videoId))
+                }.onFailure { toast(it.message ?: "Stream tidak dapat diputar.") }
+            }
+        }
+    }
+
+    private fun showQueue() {
+        activeSection = 2
+        content.removeAllViews()
+        addSectionTitle("Antrian Pemutaran")
+        val items = database.getQueue()
+        if (items.isEmpty()) addEmptyCard("Antrian kosong. Tambahkan lagu dari menu Cari Lagu.")
+        items.forEach { item ->
+            addStoredItem(item, false, true)
+        }
+        if (items.isNotEmpty()) addActionCard("Kosongkan antrian") { database.clearQueue(); showQueue() }
+    }
+
+    private fun showFavorites() {
+        activeSection = 3
+        content.removeAllViews()
+        addSectionTitle("Lagu Favorit")
+        val items = database.getFavorites()
+        if (items.isEmpty()) addEmptyCard("Belum ada lagu favorit. Simpan lagu dari hasil pencarian.")
+        items.forEach { addStoredItem(it, false, false, true) }
+    }
+
+    private fun showSettings() {
+        activeSection = 4
+        content.removeAllViews()
+        addSectionTitle("Pengaturan")
+        addEmptyCard("Pemutaran menggunakan pemutar internal iOKoro-KoroTV. Sumber pencarian dan resolusi stream menggunakan NewPipe Extractor.")
+        addActionCard("Hapus riwayat pemutaran") { database.clearHistory(); showSettings(); toast("Riwayat dihapus") }
+        addActionCard("Kosongkan antrian") { database.clearQueue(); showSettings(); toast("Antrian dikosongkan") }
+    }
+
+    private fun addStoredItem(item: QueueItem, history: Boolean, removable: Boolean = false, favorite: Boolean = false) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(14, 10, 14, 10); setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
+        }
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; isFocusable = true; isClickable = true }
+        details.addView(label(item.title, 15, Color.WHITE, true))
+        details.addView(label(item.channel, 12, 0xFFBDB9DA.toInt(), false))
+        details.setOnClickListener { resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title))) }
+        card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+        if (removable) card.addView(actionButton("HAPUS") { database.removeFromQueue(item.position); showQueue() })
+        if (favorite) card.addView(actionButton("HAPUS") { database.removeFavorite(item.videoId); showFavorites() })
+        val lp = LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(0, 0, 0, 8)
+        content.addView(card, lp)
+    }
+
+    private fun addActionCard(text: String, click: () -> Unit) {
+        val view = actionButton(text, click)
+        content.addView(view, LinearLayout.LayoutParams.MATCH_PARENT, 52)
+    }
+
+    private fun actionButton(text: String, click: () -> Unit): Button =
+        Button(this).apply { this.text = text; isFocusable = true; setOnClickListener { click() } }
 
     private fun addSectionTitle(title: String) {
         content.addView(label(title, 23, Color.WHITE, true).apply { setPadding(0, 18, 0, 10) })
     }
 
     private fun addEmptyCard(message: String) {
-        val card = label(message, 15, 0xFFD5D2EF.toInt(), false).apply {
-            setPadding(18, 18, 18, 18)
-            setBackgroundDrawable(rounded(0xFF202047.toInt(), 14))
-        }
-        content.addView(card, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        content.addView(label(message, 15, 0xFFD5D2EF.toInt(), false).apply {
+            setPadding(18, 18, 18, 18); setBackgroundDrawable(rounded(0xFF202047.toInt(), 14))
+        }, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView =
         TextView(this).apply {
-            this.text = text
-            textSize = size.toFloat()
-            setTextColor(color)
+            this.text = text; textSize = size.toFloat(); setTextColor(color)
             if (bold) typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -212,8 +268,15 @@ class MainActivity : Activity() {
     private fun rounded(color: Int, radius: Int): GradientDrawable =
         GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
 
+    private fun toast(message: String) = android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) return super.onKeyDown(keyCode, event)
+        if (keyCode == KeyEvent.KEYCODE_BACK && activeSection != 0) { showSection(0); return true }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onDestroy() {
+        database.close()
+        super.onDestroy()
     }
 }
