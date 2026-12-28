@@ -371,6 +371,45 @@ class MainActivity : Activity() {
         content.addView(about, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addSectionTitle("Pembaruan aplikasi")
         addActionCard("↻  Periksa pembaruan") { updateChecker.check(showUpToDate = true, force = true) }
+        if (!updateChecker.hasStorageAccess()) {
+            addActionCard("Izin folder pembaruan") { updateChecker.requestStorageAccess() }
+            addEmptyCard("Izinkan akses file agar APK tersimpan di Internal storage/iOKoro-KoroTV/Pembaruan Aplikasi.")
+        }
+        addSectionTitle("Riwayat unduhan")
+        val downloadedApks = updateChecker.downloadedApks()
+        if (downloadedApks.isEmpty()) {
+            addEmptyCard("Belum ada APK pembaruan yang diunduh.")
+        } else {
+            downloadedApks.forEach { apk ->
+                val row = LinearLayout(this).apply {
+                    orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10))
+                    setBackgroundDrawable(rounded(KoroTheme.surface, 16))
+                }
+                val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                info.addView(label(apk.name, 13, KoroTheme.textPrimary, true).apply { maxLines = 2 })
+                info.addView(label(String.format("%.1f MB", apk.length() / (1024f * 1024f)), 11, KoroTheme.textSecondary, false))
+                row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                actions.addView(actionButton("↓") { updateChecker.install(apk) }.apply {
+                    contentDescription = "Instal ${apk.name}"
+                    minWidth = ui.dp(48)
+                    setPadding(ui.dp(8), 0, ui.dp(8), 0)
+                }, LinearLayout.LayoutParams(ui.dp(48), ui.touchHeight(46)))
+                actions.addView(actionButton("×") {
+                    if (updateChecker.delete(apk)) showSettings()
+                }.apply {
+                    contentDescription = "Hapus ${apk.name}"
+                    minWidth = ui.dp(48)
+                    setPadding(ui.dp(8), 0, ui.dp(8), 0)
+                }, LinearLayout.LayoutParams(ui.dp(48), ui.touchHeight(46)).apply { leftMargin = ui.dp(6) })
+                row.addView(actions)
+                val rowParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                rowParams.bottomMargin = ui.dp(8)
+                content.addView(row, rowParams)
+            }
+        }
         addSectionTitle("Tentang pemutaran")
         addEmptyCard("Audio dan video diputar melalui pemutar internal iOKoro-KoroTV. NewPipe Extractor hanya digunakan untuk pencarian dan resolusi stream.")
         addSectionTitle("Kelola data")
