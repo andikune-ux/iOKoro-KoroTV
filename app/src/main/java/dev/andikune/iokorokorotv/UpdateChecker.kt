@@ -21,6 +21,7 @@ class UpdateChecker(private val activity: Activity) {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var isChecking = false
+    private var pendingNotificationRelease: ReleaseInfo? = null
 
     fun check(showUpToDate: Boolean = false, force: Boolean = false) {
         val prefs = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
@@ -78,6 +79,12 @@ class UpdateChecker(private val activity: Activity) {
     }
 
     private fun startDownload(release: ReleaseInfo) {
+        if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingNotificationRelease = release
+            activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+            toast("Izinkan notifikasi agar progres unduhan dapat ditampilkan.")
+            return
+        }
         if (!hasStorageAccess()) {
             requestStorageAccess()
             toast("Izinkan akses semua file agar APK dapat disimpan di Internal storage/iOKoro-KoroTV/Pembaruan Aplikasi.")
@@ -93,6 +100,13 @@ class UpdateChecker(private val activity: Activity) {
         } catch (error: Exception) {
             toast("Tidak dapat memulai unduhan: ${error.message ?: "kesalahan"}")
         }
+    }
+
+    fun onNotificationPermissionResult(granted: Boolean) {
+        val release = pendingNotificationRelease
+        pendingNotificationRelease = null
+        if (granted && release != null) startDownload(release)
+        else if (release != null) toast("Izin notifikasi ditolak. Unduhan tidak dimulai agar progres dapat dipantau.")
     }
 
     fun hasStorageAccess(): Boolean = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
@@ -163,6 +177,7 @@ class UpdateChecker(private val activity: Activity) {
 
     companion object {
         const val REQUEST_STORAGE = 7401
+        const val REQUEST_NOTIFICATIONS = 7402
         private const val RELEASE_API = "https://api.github.com/repos/andikune-ux/iOKoro-KoroTV/releases/latest"
         private const val TRUSTED_DOWNLOAD_PREFIX = "https://github.com/andikune-ux/iOKoro-KoroTV/releases/download/"
         private const val PREFS = "iokoro_update_preferences"
