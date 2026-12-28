@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var navItems: List<TextView>
     private var activeSection = 0
+    private var searchGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +82,7 @@ class MainActivity : Activity() {
     }
 
     private fun showSection(index: Int) {
+        if (activeSection == 1 && index != 1) searchGeneration++
         activeSection = index
         navItems.forEachIndexed { i, view -> view.setBackgroundDrawable(rounded(if (i == index) accent else Color.TRANSPARENT, 18)) }
         when (index) {
@@ -134,8 +136,10 @@ class MainActivity : Activity() {
             if (query.isNotEmpty()) {
                 results.removeAllViews()
                 results.addView(label("Mencari lagu karaoke…", 15, Color.WHITE, false))
+                val generation = ++searchGeneration
                 karaokeProvider.search(query) { response ->
                     runOnUiThread {
+                        if (generation != searchGeneration || activeSection != 1 || isFinishing) return@runOnUiThread
                         results.removeAllViews()
                         response.onSuccess { items ->
                             if (items.isEmpty()) results.addView(label("Tidak ditemukan hasil yang cocok dengan kategori karaoke.", 15, Color.WHITE, false))
@@ -191,7 +195,6 @@ class MainActivity : Activity() {
                             if (!queueItems.isNullOrEmpty() && queueIndex >= 0) {
                                 putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_IDS, ArrayList(queueItems.map { it.videoId }))
                                 putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_TITLES, ArrayList(queueItems.map { it.title }))
-                                putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_CHANNELS, ArrayList(queueItems.map { it.channel }))
                                 putExtra(PlayerActivity.EXTRA_QUEUE_INDEX, queueIndex)
                             }
                         })
@@ -304,6 +307,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        searchGeneration++
+        karaokeProvider.shutdown()
         database.close()
         super.onDestroy()
     }
