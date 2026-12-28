@@ -10,7 +10,6 @@ import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 data class ResolvedKaraokeStream(
     val streamUrl: String,
@@ -55,10 +54,14 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                         input.copyTo(output)
                         output.toString("UTF-8")
                     }.orEmpty()
+                    val responseHeaders = LinkedHashMap<String, List<String>>()
+                    connection.headerFields.forEach { (name, values) ->
+                        if (name != null && values != null) responseHeaders[name] = values
+                    }
                     return Response(
                         status,
                         connection.responseMessage.orEmpty(),
-                        connection.headerFields.filterKeys { it != null },
+                        responseHeaders,
                         responseBody,
                         connection.url.toString()
                     )
