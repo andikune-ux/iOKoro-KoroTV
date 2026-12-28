@@ -3,6 +3,7 @@ package dev.andikune.iokorokorotv
 import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
