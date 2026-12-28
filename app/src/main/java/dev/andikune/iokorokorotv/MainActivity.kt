@@ -50,7 +50,7 @@ class MainActivity : Activity() {
                 setPadding(12, 12, 12, 12)
                 isFocusable = true
                 isClickable = true
-                background = rounded(if (index == 0) accent else Color.TRANSPARENT, 22)
+                setBackgroundDrawable(rounded(if (index == 0) accent else Color.TRANSPARENT, 22))
                 setOnClickListener { showSection(index) }
             }
             header.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 48))
@@ -84,7 +84,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(30, 24, 30, 24)
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(69, 22, 145), Color.rgb(28, 89, 190))).apply { cornerRadius = 24f }
+            setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(69, 22, 145), Color.rgb(28, 89, 190))).apply { cornerRadius = 24f })
         }
         hero.addView(label("Karaoke Pilihan Hari Ini", 30, Color.WHITE, true))
         hero.addView(label("Pilih lagu dan mulai bernyanyi", 18, Color.rgb(225, 218, 255), false))
@@ -101,7 +101,7 @@ class MainActivity : Activity() {
             val card = label(name, 17, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(22, 20, 22, 20)
-                background = rounded(colors[i], 18)
+                setBackgroundDrawable(rounded(colors[i], 18))
                 isFocusable = true
             }
             row.addView(card, LinearLayout.LayoutParams(220, 82).apply { setMargins(0, 0, 12, 0) })
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
             textSize = 18f
             setSingleLine(true)
             setPadding(18, 14, 18, 14)
-            background = rounded(0xFF24244F.toInt(), 14)
+            setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
         }
         content.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, 58)
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -195,7 +195,7 @@ class MainActivity : Activity() {
     private fun addEmptyCard(message: String) {
         val card = label(message, 15, 0xFFD5D2EF.toInt(), false).apply {
             setPadding(18, 18, 18, 18)
-            background = rounded(0xFF202047.toInt(), 14)
+            setBackgroundDrawable(rounded(0xFF202047.toInt(), 14))
         }
         content.addView(card, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
