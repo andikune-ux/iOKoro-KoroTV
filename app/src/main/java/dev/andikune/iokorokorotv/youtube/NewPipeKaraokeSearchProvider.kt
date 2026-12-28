@@ -1,7 +1,8 @@
 package dev.andikune.iokorokorotv.youtube
 
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import java.net.HttpURLConnection
+import java.net.URL
+import java.io.ByteArrayOutputStream
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request as ExtractorRequest
@@ -24,12 +25,6 @@ data class ResolvedKaraokeStream(
  */
 class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
     private val executor = Executors.newSingleThreadExecutor()
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(35, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
-
     @Volatile private var initialized = false
 
     @Synchronized
@@ -37,25 +32,38 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
         if (initialized) return
         val downloader = object : Downloader() {
             override fun execute(request: ExtractorRequest): Response {
-                val body = request.dataToSend()?.let {
-                    okhttp3.RequestBody.create(null, it)
+                val connection = (URL(request.url()).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20_000
+                    readTimeout = 35_000
+                    instanceFollowRedirects = true
+                    requestMethod = request.httpMethod()
+                    setRequestProperty("User-Agent", USER_AGENT)
+                    request.headers().forEach { (name, values) ->
+                        values.forEach { value -> addRequestProperty(name, value) }
+                    }
                 }
-                val builder = Request.Builder()
-                    .url(request.url())
-                    .method(request.httpMethod(), body)
-                    .header("User-Agent", USER_AGENT)
-                request.headers().forEach { (name, values) ->
-                    builder.removeHeader(name)
-                    values.forEach { builder.addHeader(name, it) }
-                }
-                client.newCall(builder.build()).execute().use { response ->
+                try {
+                    val body = request.dataToSend()
+                    if (body != null) {
+                        connection.doOutput = true
+                        connection.outputStream.use { it.write(body) }
+                    }
+                    val status = connection.responseCode
+                    val stream = if (status >= 400) connection.errorStream else connection.inputStream
+                    val responseBody = stream?.use { input ->
+                        val output = ByteArrayOutputStream()
+                        input.copyTo(output)
+                        output.toString("UTF-8")
+                    }.orEmpty()
                     return Response(
-                        response.code,
-                        response.message,
-                        response.headers.toMultimap(),
-                        response.body?.string().orEmpty(),
-                        response.request.url.toString()
+                        status,
+                        connection.responseMessage.orEmpty(),
+                        connection.headerFields.filterKeys { it != null },
+                        responseBody,
+                        connection.url.toString()
                     )
+                } finally {
+                    connection.disconnect()
                 }
             }
         }
