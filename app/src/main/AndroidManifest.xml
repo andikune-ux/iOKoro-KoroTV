@@ -5,7 +5,7 @@
     <application
         android:allowBackup="true"
         android:label="iOKoro-KoroTV"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@android:style/Theme.Holo.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
