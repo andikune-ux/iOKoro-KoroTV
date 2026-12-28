@@ -114,7 +114,7 @@ class UpdateDownloadService : Service() {
                 currentConnection?.disconnect()
                 currentConnection = null
                 stopForeground(false)
-                stopSelf(startId)
+                stopSelf()
             }
         }.apply { setName("iOKoro-UpdateDownload"); start() }
         return START_STICKY
