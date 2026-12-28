@@ -28,6 +28,7 @@ import dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider
 class MainActivity : Activity() {
     private val karaokeProvider = NewPipeKaraokeSearchProvider()
     private lateinit var database: KaraokeDatabase
+    private lateinit var ui: ResponsiveUi
     private lateinit var updateChecker: UpdateChecker
     private val backgroundColor = Color.rgb(13, 14, 43)
     private val accent = Color.rgb(133, 61, 255)
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ui = ResponsiveUi(this)
         database = KaraokeDatabase(this)
         updateChecker = UpdateChecker(this)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
@@ -66,14 +68,14 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(14, 8, 14, 8)
+            setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
             setBackgroundColor(Color.rgb(16, 17, 49))
         }
         val brand = label("🎤 iOKoro-KoroTV", 16, Color.WHITE, true).apply {
             isSingleLine = true
             maxLines = 1
         }
-        header.addView(brand, LinearLayout.LayoutParams(150, 54))
+        header.addView(brand, LinearLayout.LayoutParams(ui.dp(150), ui.dp(54)))
         val navScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isFillViewport = false
@@ -85,23 +87,24 @@ class MainActivity : Activity() {
         navItems = titles.mapIndexed { index, title ->
             label(title, 14, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER
-                setPadding(10, 10, 10, 10)
+                setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
                 setBackgroundDrawable(focusBackground(if (index == 0) accent else Color.TRANSPARENT, 18))
                 setOnClickListener { showSection(index) }
-            }.also { navContainer.addView(it, LinearLayout.LayoutParams(-2, 46)) }
+            }.also { navContainer.addView(it, LinearLayout.LayoutParams(-2, ui.touchHeight(46))) }
         }
         navScroll.addView(navContainer)
-        header.addView(navScroll, LinearLayout.LayoutParams(0, 54, 1f))
+        header.addView(navScroll, LinearLayout.LayoutParams(0, ui.dp(54), 1f))
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 18, 22, 24) }
-        scroll.addView(content)
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.dp(22), ui.dp(18), ui.dp(22), ui.dp(24)) }
+        val contentWidth = if (ui.widthDp > 1280) ui.dp(1280) else ViewGroup.LayoutParams.MATCH_PARENT
+        scroll.addView(content, FrameLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showHome()
@@ -130,13 +133,13 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(30, 24, 30, 24)
-            setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(69, 22, 145), Color.rgb(28, 89, 190))).apply { cornerRadius = 24f })
+            setPadding(ui.dp(30), ui.dp(24), ui.dp(30), ui.dp(24))
+            setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(69, 22, 145), Color.rgb(28, 89, 190))).apply { cornerRadius = ui.dp(24).toFloat() })
         }
         hero.addView(label("Karaoke Pilihan Hari Ini", 30, Color.WHITE, true))
         hero.addView(label("Pilih lagu dan mulai bernyanyi", 18, Color.rgb(225, 218, 255), false))
         hero.addView(label("Karaoke • Instrumental • Minus One • Backing Track", 13, Color.WHITE, false))
-        content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, 164)
+        content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addSectionTitle("Mulai Cari Lagu")
         addActionCard("Cari katalog karaoke") { showSection(1) }
         addSectionTitle("Antrian Berikutnya")
@@ -157,13 +160,13 @@ class MainActivity : Activity() {
             hint = "Masukkan judul lagu atau penyanyi"
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setHintTextColor(0xFFB7B5D0.toInt()); setTextColor(Color.WHITE); textSize = 18f
-            setSingleLine(true); setPadding(18, 14, 18, 14)
+            setHintTextColor(0xFFB7B5D0.toInt()); setTextColor(Color.WHITE); textSize = ui.sp(18f)
+            setSingleLine(true); setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14))
             isFocusable = true
             isFocusableInTouchMode = true
             setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
         }
-        content.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, 58)
+        content.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(58))
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val performSearch: () -> Unit = {
             val query = input.text?.toString().orEmpty().trim()
@@ -193,7 +196,7 @@ class MainActivity : Activity() {
             } else false
         }
         val searchButton = actionButton("CARI KARAOKE") { performSearch() }
-        content.addView(searchButton, LinearLayout.LayoutParams.MATCH_PARENT, 54)
+        content.addView(searchButton, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(54))
         content.addView(results)
         input.requestFocus()
     }
@@ -201,7 +204,7 @@ class MainActivity : Activity() {
     private fun addSearchResult(parent: LinearLayout, item: KaraokeSearchResult) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 12, 14, 12)
+            setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
             setBackgroundDrawable(focusBackground(0xFF24244F.toInt(), 14))
             isFocusable = true
             isFocusableInTouchMode = true
@@ -213,12 +216,12 @@ class MainActivity : Activity() {
         card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, 0xFFBDB9DA.toInt(), false))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val playAction = actionButton("PUTAR") { resolveAndPlay(item) }.apply { minWidth = 96 }
-        actions.addView(playAction, LinearLayout.LayoutParams(-2, 48))
+        actions.addView(playAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
         val queueAction = actionButton("ANTRIKAN") {
             database.addToQueue(item.videoId, item.title, item.channelName)
             toast("Ditambahkan ke antrian")
         }.apply { minWidth = 112 }
-        actions.addView(queueAction, LinearLayout.LayoutParams(-2, 48))
+        actions.addView(queueAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
         val favoriteButton = actionButton(if (database.isFavorite(item.videoId)) "★ FAVORIT" else "♡ FAVORIT") { }
         favoriteButton.setOnClickListener {
             if (database.isFavorite(item.videoId)) {
@@ -232,15 +235,15 @@ class MainActivity : Activity() {
             }
         }
         favoriteButton.minWidth = 112
-        actions.addView(favoriteButton, LinearLayout.LayoutParams(-2, 48))
+        actions.addView(favoriteButton, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
         val actionsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
-        card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, 52)
+        card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, 0, 0, 10)
+        lp.setMargins(0, 0, 0, ui.dp(10))
         parent.addView(card, lp)
     }
 
@@ -310,15 +313,15 @@ class MainActivity : Activity() {
 
     private fun addStoredItem(item: QueueItem, history: Boolean, removable: Boolean = false, favorite: Boolean = false) {
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(14, 10, 14, 10); setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
+            orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10)); setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
         }
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
-            setPadding(8, 8, 8, 8)
+            setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
             setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 10))
         }
         details.addView(label(item.title, 15, Color.WHITE, true))
@@ -329,7 +332,7 @@ class MainActivity : Activity() {
         }
         card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         if (removable) {
-            val ordering = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val ordering = LinearLayout(this).apply { orientation = if (ui.isCompactPhone) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
             ordering.addView(actionButton("NAIK") { database.moveQueue(item.position, -1); showQueue() })
             ordering.addView(actionButton("TURUN") { database.moveQueue(item.position, 1); showQueue() })
             card.addView(ordering)
@@ -338,13 +341,13 @@ class MainActivity : Activity() {
         if (favorite) card.addView(actionButton("HAPUS") { database.removeFavorite(item.videoId); showFavorites() })
         if (history) card.addView(actionButton("HAPUS") { database.removeHistory(item.videoId); showHome() })
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, 0, 0, 8)
+        lp.setMargins(0, 0, 0, ui.dp(8))
         content.addView(card, lp)
     }
 
     private fun addActionCard(text: String, click: () -> Unit) {
         val view = actionButton(text, click)
-        content.addView(view, LinearLayout.LayoutParams.MATCH_PARENT, 52)
+        content.addView(view, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
     }
 
     private fun actionButton(text: String, click: () -> Unit): Button =
@@ -353,9 +356,10 @@ class MainActivity : Activity() {
             isFocusable = true
             isFocusableInTouchMode = true
             isAllCaps = false
-            minHeight = 48
-            minWidth = 64
-            setPadding(12, 8, 12, 8)
+            minHeight = ui.touchHeight(48)
+            minWidth = ui.dp(64)
+            textSize = ui.sp(14f)
+            setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
             setTextColor(Color.WHITE)
             setBackgroundDrawable(focusBackground(0xFF30305F.toInt(), 12))
             setOnClickListener { click() }
@@ -369,24 +373,24 @@ class MainActivity : Activity() {
         }
 
     private fun addSectionTitle(title: String) {
-        content.addView(label(title, 23, Color.WHITE, true).apply { setPadding(0, 18, 0, 10) })
+        content.addView(label(title, 23, Color.WHITE, true).apply { setPadding(0, ui.dp(18), 0, ui.dp(10)) })
     }
 
     private fun addEmptyCard(message: String) {
         content.addView(label(message, 15, 0xFFD5D2EF.toInt(), false).apply {
-            setPadding(18, 18, 18, 18); setBackgroundDrawable(rounded(0xFF202047.toInt(), 14))
+            setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(18)); setBackgroundDrawable(rounded(0xFF202047.toInt(), 14))
         }, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView =
         TextView(this).apply {
-            this.text = text; textSize = size.toFloat(); setTextColor(color)
+            this.text = text; textSize = ui.sp(size.toFloat()); setTextColor(color)
             if (bold) typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
         }
 
     private fun rounded(color: Int, radius: Int): GradientDrawable =
-        GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
+        GradientDrawable().apply { setColor(color); cornerRadius = ui.dp(radius).toFloat() }
 
     private fun toast(message: String) = android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
 
