@@ -15,4 +15,5 @@ interface PlaybackEngine {
     fun seekTo(positionMs: Long)
     fun setOnCompletionListener(listener: (() -> Unit)?)
     fun setOnErrorListener(listener: ((String) -> Unit)?)
+    fun setOnStatusListener(listener: ((String?) -> Unit)?)
 }
