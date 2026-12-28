@@ -81,7 +81,6 @@ class MainActivity : Activity() {
             isFillViewport = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             isSmoothScrollingEnabled = true
-            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             clipChildren = false
         }
         val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -94,6 +93,14 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 setBackgroundDrawable(focusBackground(if (index == 0) accent else Color.TRANSPARENT, 18))
+                setOnFocusChangeListener { focusedView, hasFocus ->
+                    if (hasFocus) {
+                        navScroll.post {
+                            val targetX = (focusedView.left - ui.dp(12)).coerceAtLeast(0)
+                            navScroll.smoothScrollTo(targetX, 0)
+                        }
+                    }
+                }
                 setOnClickListener { showSection(index) }
             }.also { navContainer.addView(it, LinearLayout.LayoutParams(-2, ui.touchHeight(46))) }
         }
