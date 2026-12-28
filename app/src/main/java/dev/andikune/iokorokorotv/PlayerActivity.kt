@@ -2,11 +2,13 @@ package dev.andikune.iokorokorotv
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
@@ -65,7 +67,23 @@ class PlayerActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         database = KaraokeDatabase(this)
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        val surface = SurfaceView(this)
+        val surface = SurfaceView(this).apply {
+            isClickable = true
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> true
+                    MotionEvent.ACTION_UP -> {
+                        if (fullscreen) {
+                            if (controlsVisible) hideControls() else showControls()
+                        }
+                        registerActivity()
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> true
+                    else -> true
+                }
+            }
+        }
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         playback = PlaybackManager(this)
         playback.attach(surface)
@@ -119,11 +137,6 @@ class PlayerActivity : Activity() {
         root.addView(overlay, params)
         root.isFocusableInTouchMode = true
         root.requestFocus()
-        root.setOnTouchListener { _, _ ->
-            if (fullscreen && !controlsVisible) showControls()
-            registerActivity()
-            false
-        }
         setContentView(root)
         registerActivity()
         queueIds = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS) ?: arrayListOf()
@@ -145,8 +158,24 @@ class PlayerActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(18, 14, 18, 14)
             isFocusable = true
+            isFocusableInTouchMode = true
             isClickable = true
-            setOnClickListener { click() }
+            minHeight = 48
+            setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+                    setColor(0xFF854DFF.toInt())
+                    cornerRadius = 12f
+                })
+                addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
+                    setColor(0xFF51408A.toInt())
+                    cornerRadius = 12f
+                })
+                addState(intArrayOf(), GradientDrawable().apply {
+                    setColor(0xFF29294F.toInt())
+                    cornerRadius = 12f
+                })
+            })
+            setOnClickListener { click(); registerActivity() }
         }
 
     private fun playQueueIndex(index: Int) {
@@ -234,9 +263,18 @@ class PlayerActivity : Activity() {
                 togglePlayback()
                 return true
             }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (fullscreen && !controlsVisible) {
                     showControls()
+                    registerActivity()
+                    return true
+                }
+                if (currentFocus === root &&
+                    (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                    val offset = if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 10_000L else -10_000L
+                    val duration = playback.durationMs()
+                    playback.seekTo((playback.positionMs() + offset).coerceIn(0L, duration.coerceAtLeast(0L)))
                     registerActivity()
                     return true
                 }
