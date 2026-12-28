@@ -1,0 +1,203 @@
+package dev.andikune.iokorokorotv
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import dev.andikune.iokorokorotv.playback.PlaybackManager
+
+/**
+ * Player dock that stays outside the scrolling content column.
+ * Playback is owned here while MainActivity remains alive, so scrolling and
+ * changing Home sections never recreate the playback surface.
+ */
+class PersistentPlayerPanel(
+    context: Context,
+    private val ui: ResponsiveUi
+) : LinearLayout(context) {
+    private val playback = PlaybackManager(context.applicationContext)
+    private val titleLabel = TextView(context)
+    private val channelLabel = TextView(context)
+    private val statusLabel = TextView(context)
+    private val playButton: Button
+    private val surface: SurfaceView
+    private val placeholder: TextView
+    private val handler = Handler(Looper.getMainLooper())
+    private var released = false
+
+    var onPrevious: (() -> Unit)? = null
+    var onNext: (() -> Unit)? = null
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (released) return
+            if (playback.isPlaying()) {
+                statusLabel.text = "SEDANG DIPUTAR  •  " + formatTime(playback.positionMs()) +
+                    " / " + formatTime(playback.durationMs())
+                playButton.text = "Ⅱ  JEDA"
+                placeholder.visibility = View.GONE
+            } else {
+                playButton.text = "▶  PUTAR"
+            }
+            handler.postDelayed(this, 500L)
+        }
+    }
+
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.TOP
+        setPadding(ui.dp(12), ui.dp(14), ui.dp(12), ui.dp(12))
+        setBackgroundColor(KoroTheme.header)
+        descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+
+        addView(TextView(context).apply {
+            text = "PEMUTAR iOKORO"
+            textSize = ui.sp(12f)
+            setTextColor(KoroTheme.accent)
+            typeface = Typeface.DEFAULT_BOLD
+        }, LayoutParams(-1, ui.dp(28)))
+
+        val videoFrame = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
+        surface = SurfaceView(context).apply {
+            isFocusable = false
+            isFocusableInTouchMode = false
+            contentDescription = "Video karaoke"
+        }
+        videoFrame.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        placeholder = TextView(context).apply {
+            text = "VIDEO KARAOKE\n\nPilih lagu untuk mulai memutar"
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            textSize = ui.sp(13f)
+            setTextColor(KoroTheme.textSecondary)
+            setBackgroundColor(0xFF090B11.toInt())
+        }
+        videoFrame.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
+        addView(videoFrame, LayoutParams(-1, ui.dp(190)))
+        playback.attach(surface)
+
+        titleLabel.text = "Belum ada lagu diputar"
+        titleLabel.textSize = ui.sp(16f)
+        titleLabel.maxLines = 2
+        titleLabel.setTextColor(KoroTheme.textPrimary)
+        titleLabel.typeface = Typeface.DEFAULT_BOLD
+        titleLabel.setPadding(0, ui.dp(12), 0, ui.dp(4))
+        addView(titleLabel, LayoutParams(-1, -2))
+
+        channelLabel.text = "Player akan tetap berada di sini"
+        channelLabel.textSize = ui.sp(11f)
+        channelLabel.setTextColor(KoroTheme.textSecondary)
+        addView(channelLabel, LayoutParams(-1, -2))
+
+        statusLabel.text = "SIAP"
+        statusLabel.textSize = ui.sp(10f)
+        statusLabel.setTextColor(KoroTheme.accent)
+        statusLabel.typeface = Typeface.DEFAULT_BOLD
+        statusLabel.setPadding(0, ui.dp(12), 0, ui.dp(4))
+        addView(statusLabel, LayoutParams(-1, -2))
+
+        val controls = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+        controls.addView(makeButton("⏮") { onPrevious?.invoke() }, LayoutParams(0, ui.touchHeight(46), 1f))
+        playButton = makeButton("▶  PUTAR") {
+            if (playback.isPlaying()) playback.pause() else playback.resume()
+            updatePlayButton()
+        }
+        controls.addView(playButton, LayoutParams(0, ui.touchHeight(46), 1.5f).apply {
+            leftMargin = ui.dp(5); rightMargin = ui.dp(5)
+        })
+        controls.addView(makeButton("⏭") { onNext?.invoke() }, LayoutParams(0, ui.touchHeight(46), 1f))
+        addView(controls, LayoutParams(-1, ui.touchHeight(50)))
+
+        playback.setOnStatusListener { message ->
+            post {
+                if (released) return@post
+                if (message != null) statusLabel.text = message
+                else {
+                    placeholder.visibility = View.GONE
+                    statusLabel.text = "PEMUTAR SIAP"
+                }
+            }
+        }
+        playback.setOnErrorListener { message ->
+            post {
+                if (!released) {
+                    statusLabel.text = message
+                    placeholder.visibility = View.VISIBLE
+                }
+            }
+        }
+        playback.setOnCompletionListener {
+            post { if (!released) onNext?.invoke() }
+        }
+        handler.post(ticker)
+    }
+
+    private fun makeButton(text: String, action: () -> Unit): Button =
+        Button(context).apply {
+            this.text = text
+            isAllCaps = false
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            minWidth = ui.dp(42)
+            minHeight = ui.touchHeight(44)
+            textSize = ui.sp(12f)
+            setTextColor(KoroTheme.textPrimary)
+            setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply {
+                    setColor(KoroTheme.accent); cornerRadius = ui.dp(12).toFloat()
+                })
+                addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.GradientDrawable().apply {
+                    setColor(KoroTheme.accentPressed); cornerRadius = ui.dp(12).toFloat()
+                })
+                addState(intArrayOf(), android.graphics.drawable.GradientDrawable().apply {
+                    setColor(KoroTheme.surfaceRaised); cornerRadius = ui.dp(12).toFloat()
+                })
+            })
+            setOnClickListener { action() }
+        }
+
+    fun play(url: String, title: String, channel: String) {
+        titleLabel.text = title
+        channelLabel.text = channel
+        statusLabel.text = "MENYIAPKAN VIDEO…"
+        placeholder.visibility = View.VISIBLE
+        playback.play(url)
+        updatePlayButton()
+    }
+
+    fun requestPlayFocus() {
+        playButton.requestFocus()
+    }
+
+    fun isPlaying(): Boolean = playback.isPlaying()
+
+    private fun updatePlayButton() {
+        playButton.text = if (playback.isPlaying()) "Ⅱ  JEDA" else "▶  PUTAR"
+    }
+
+    fun release() {
+        if (released) return
+        released = true
+        handler.removeCallbacks(ticker)
+        playback.release()
+    }
+
+    private fun formatTime(milliseconds: Long): String {
+        val seconds = milliseconds.coerceAtLeast(0L) / 1000L
+        return String.format(java.util.Locale.US, "%02d:%02d", seconds / 60L, seconds % 60L)
+    }
+}
