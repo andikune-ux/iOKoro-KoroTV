@@ -140,7 +140,7 @@ class PlayerActivity : Activity() {
             isFillViewport = true
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        actionsScroll.addView(actions, HorizontalScrollView.LayoutParams(-2, -2))
+        actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
         overlay.addView(actionsScroll, LinearLayout.LayoutParams(-1, -2))
         val params = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
         root.addView(overlay, params)
