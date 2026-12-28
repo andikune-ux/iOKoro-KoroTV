@@ -113,9 +113,12 @@ jobs:
             exit 1
           fi
           echo "Sertifikat release cocok."
+      - name: Write build version metadata
+        shell: bash
+        run: echo "0.1.$GITHUB_RUN_NUMBER" > release-apk/version.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: iOKoro-KoroTV-debug-apk
-          path: release-apk/*.apk
+          name: iOKoro-KoroTV-release-apk
+          path: release-apk/*
           if-no-files-found: error
           retention-days: 14
