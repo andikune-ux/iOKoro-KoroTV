@@ -101,23 +101,31 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                     )
                     val extractor = service.getSearchExtractor(handler)
                     extractor.fetchPage()
-                    extractor.initialPage.items.forEach { item ->
-                        val type = KaraokeQuery.classify(item.name)
-                        if (item.infoType.name == "STREAM" && type != MatchType.OTHER) {
-                            found.putIfAbsent(
-                                item.url,
-                                KaraokeSearchResult(
-                                    videoId = item.url,
-                                    title = item.name,
-                                    channelName = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
-                                        ?.uploaderName.orEmpty(),
-                                    thumbnailUrl = item.thumbnails.firstOrNull()?.url,
-                                    durationSeconds = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
-                                        ?.duration ?: 0L,
-                                    matchType = type
+                    var page = extractor.initialPage
+                    var pageNumber = 0
+                    while (pageNumber < MAX_PAGES_PER_QUERY) {
+                        page.items.forEach { item ->
+                            val type = KaraokeQuery.classify(item.name)
+                            if (item.infoType.name == "STREAM" && type != MatchType.OTHER) {
+                                found.putIfAbsent(
+                                    item.url,
+                                    KaraokeSearchResult(
+                                        videoId = item.url,
+                                        title = item.name,
+                                        channelName = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
+                                            ?.uploaderName.orEmpty(),
+                                        thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+                                        durationSeconds = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
+                                            ?.duration ?: 0L,
+                                        matchType = type
+                                    )
                                 )
-                            )
+                            }
                         }
+                        if (!page.hasNextPage()) break
+                        val nextPage = page.nextPage ?: break
+                        page = runCatching { extractor.getPage(nextPage) }.getOrNull() ?: break
+                        pageNumber++
                     }
                 }
                 found.values.toList()
@@ -153,6 +161,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
 
     companion object {
         private const val SEARCH_CACHE_TTL_MS = 5 * 60 * 1000L
+        private const val MAX_PAGES_PER_QUERY = 2
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
     }
