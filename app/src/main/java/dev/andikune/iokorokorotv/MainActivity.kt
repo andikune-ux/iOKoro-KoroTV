@@ -122,7 +122,7 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
             isClickable = true
             setPadding(ui.dp(13), ui.dp(13), ui.dp(13), ui.dp(13))
-            setIconColor(KoroTheme.textSecondary)
+            setIconColors(KoroTheme.textSecondary, KoroTheme.header)
             setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 16))
             setOnClickListener { showSection(3) }
         }
@@ -153,7 +153,7 @@ class MainActivity : Activity() {
             view.setTextColor(if (i == index) KoroTheme.textPrimary else KoroTheme.textSecondary)
             view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18))
         }
-        settingsIcon.setIconColor(if (index == 3) KoroTheme.textPrimary else KoroTheme.textSecondary)
+        settingsIcon.setIconColors(if (index == 3) KoroTheme.textPrimary else KoroTheme.textSecondary, if (index == 3) accent else KoroTheme.header)
         settingsIcon.setBackgroundDrawable(focusBackground(if (index == 3) accent else Color.TRANSPARENT, 16))
         when (index) {
             0 -> showHome()
@@ -643,9 +643,11 @@ class MainActivity : Activity() {
 private class KoroGearIconView(context: android.content.Context) : View(context) {
     private val gearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private var iconColor: Int = KoroTheme.textSecondary
+    private var centerColor: Int = KoroTheme.header
 
-    fun setIconColor(color: Int) {
+    fun setIconColors(color: Int, center: Int) {
         iconColor = color
+        centerColor = center
         invalidate()
     }
 
@@ -673,7 +675,7 @@ private class KoroGearIconView(context: android.content.Context) : View(context)
         gear.close()
         gearPaint.color = iconColor
         canvas.drawPath(gear, gearPaint)
-        gearPaint.color = if (isSelected) KoroTheme.accent else KoroTheme.header
+        gearPaint.color = centerColor
         canvas.drawCircle(center, center, inner, gearPaint)
         gearPaint.color = iconColor
         canvas.drawCircle(center, center, side * 0.105f, gearPaint)
