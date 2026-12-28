@@ -42,6 +42,5 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.22")
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
-    implementation("com.squareup.okhttp3:okhttp:4.10.0")
     testImplementation("junit:junit:4.13.2")
 }
