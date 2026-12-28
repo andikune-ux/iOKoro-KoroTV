@@ -122,6 +122,7 @@ class PlayerActivity : Activity() {
         queueChannels = intent.getStringArrayListExtra(EXTRA_QUEUE_CHANNELS) ?: arrayListOf()
         queueIndex = intent.getIntExtra(EXTRA_QUEUE_INDEX, -1)
         playback.setOnCompletionListener { runOnUiThread { playQueueIndex(queueIndex + 1) } }
+        playback.setOnErrorListener { message -> runOnUiThread { timeLabel.text = message } }
         handler.post(progressTicker)
 
         val url = intent.getStringExtra(EXTRA_MEDIA_URL)
