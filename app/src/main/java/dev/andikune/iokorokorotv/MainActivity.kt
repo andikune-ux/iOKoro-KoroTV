@@ -202,11 +202,13 @@ class MainActivity : Activity() {
         card.addView(label(item.title, 16, Color.WHITE, true))
         card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, 0xFFBDB9DA.toInt(), false))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(actionButton("PUTAR") { resolveAndPlay(item) }, LinearLayout.LayoutParams(-2, 48).apply { minWidth = 96 })
-        actions.addView(actionButton("ANTRIKAN") {
+        val playAction = actionButton("PUTAR") { resolveAndPlay(item) }.apply { minWidth = 96 }
+        actions.addView(playAction, LinearLayout.LayoutParams(-2, 48))
+        val queueAction = actionButton("ANTRIKAN") {
             database.addToQueue(item.videoId, item.title, item.channelName)
             toast("Ditambahkan ke antrian")
-        }, LinearLayout.LayoutParams(-2, 48).apply { minWidth = 112 })
+        }.apply { minWidth = 112 }
+        actions.addView(queueAction, LinearLayout.LayoutParams(-2, 48))
         val favoriteButton = actionButton(if (database.isFavorite(item.videoId)) "★ FAVORIT" else "♡ FAVORIT") { }
         favoriteButton.setOnClickListener {
             if (database.isFavorite(item.videoId)) {
@@ -219,7 +221,8 @@ class MainActivity : Activity() {
                 toast("Disimpan ke favorit")
             }
         }
-        actions.addView(favoriteButton, LinearLayout.LayoutParams(-2, 48).apply { minWidth = 112 })
+        favoriteButton.minWidth = 112
+        actions.addView(favoriteButton, LinearLayout.LayoutParams(-2, 48))
         val actionsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
