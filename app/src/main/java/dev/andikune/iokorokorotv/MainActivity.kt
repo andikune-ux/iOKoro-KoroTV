@@ -142,7 +142,7 @@ class MainActivity : Activity() {
                                     results.addView(label("Tidak ditemukan hasil yang cocok dengan kategori karaoke.", 15, Color.WHITE, false))
                                 } else items.forEach { item ->
                                     val row = label(
-                                        "${item.title}\\n${item.channelName} • ${item.matchType.name.replace('_', ' ')}",
+                                        "${item.title}\n${item.channelName} • ${item.matchType.name.replace('_', ' ')}",
                                         16, Color.WHITE, true
                                     ).apply {
                                         setPadding(16, 14, 16, 14)
