@@ -17,7 +17,6 @@ if (hasAnySigningValue && !hasAllSigningValues) {
 android {
     namespace = "dev.andikune.iokorokorotv"
     compileSdk = 34
-
     defaultConfig {
         applicationId = "dev.andikune.iokorokorotv"
         minSdk = 14
@@ -28,7 +27,6 @@ android {
         multiDexEnabled = true
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
-
     if (hasAllSigningValues) {
         signingConfigs {
             create("releaseSigning") {
@@ -39,35 +37,28 @@ android {
             }
         }
     }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
         isCoreLibraryDesugaringEnabled = true
     }
     kotlinOptions { jvmTarget = "1.8" }
-
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (hasAllSigningValues) {
-                signingConfig = signingConfigs.getByName("releaseSigning")
-            }
+            if (hasAllSigningValues) signingConfig = signingConfigs.getByName("releaseSigning")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
             if (hasAllSigningValues) signingConfig = signingConfigs.getByName("releaseSigning")
         }
     }
-    lint {
-        abortOnError = true
-        checkReleaseBuilds = true
-    }
+    lint { abortOnError = true; checkReleaseBuilds = true }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
-
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.22")
+    implementation("androidx.core:core:1.9.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("androidx.multidex:multidex:2.0.1")
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
