@@ -81,7 +81,7 @@ class PlayerActivity : Activity() {
                 override fun onStartTrackingTouch(seekBar: SeekBar?) { userSeeking = true }
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {
                     val duration = playback.durationMs()
-                    if (duration > 0L) playback.seekTo((duration * progress.progress / 1000L).coerceIn(0L, duration))
+                    if (duration > 0L) playback.seekTo((duration * (seekBar?.progress ?: 0) / 1000L).coerceIn(0L, duration))
                     userSeeking = false
                     registerActivity()
                 }
