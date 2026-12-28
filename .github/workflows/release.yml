@@ -15,16 +15,25 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/download-artifact@v4
         with:
           name: iOKoro-KoroTV-debug-apk
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
           path: release-files
-      - name: Create version tag
+      - name: Read application version
         id: version
         shell: bash
-        run: echo "tag=v0.1.${{ github.event.workflow_run.run_number }}" >> "$GITHUB_OUTPUT"
+        run: |
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$VERSION_NAME" ]; then
+            echo "versionName tidak ditemukan pada app/build.gradle.kts" >&2
+            exit 1
+          fi
+          echo "tag=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
