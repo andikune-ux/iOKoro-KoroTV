@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import dev.andikune.iokorokorotv.playback.PlaybackManager
+import dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider
 import java.util.Locale
 
 /** Internal iOKoro-KoroTV player. NewPipe is used only to resolve the source stream. */
@@ -24,6 +25,13 @@ class PlayerActivity : Activity() {
     private lateinit var progress: SeekBar
     private lateinit var timeLabel: TextView
     private lateinit var playButton: TextView
+    private lateinit var titleLabel: TextView
+    private val karaokeProvider = NewPipeKaraokeSearchProvider()
+    private var queueIds: ArrayList<String> = arrayListOf()
+    private var queueTitles: ArrayList<String> = arrayListOf()
+    private var queueChannels: ArrayList<String> = arrayListOf()
+    private var queueIndex = -1
+    private var resolvingQueueItem = false
     private lateinit var root: FrameLayout
     private var controlsVisible = true
     private var fullscreen = false
@@ -62,12 +70,12 @@ class PlayerActivity : Activity() {
             setPadding(24, 18, 24, 18)
             setBackgroundColor(0xB5101030.toInt())
         }
-        val title = TextView(this).apply {
+        titleLabel = TextView(this).apply {
             text = intent.getStringExtra(EXTRA_TITLE) ?: "iOKoro-KoroTV"
             textSize = 20f
             setTextColor(Color.WHITE)
         }
-        overlay.addView(title)
+        overlay.addView(titleLabel)
         timeLabel = TextView(this).apply {
             text = "00:00 / 00:00"
             textSize = 13f
@@ -96,8 +104,10 @@ class PlayerActivity : Activity() {
         overlay.addView(progress, LinearLayout.LayoutParams(-1, -2))
         val actions = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         actions.addView(action("KEMBALI") { finish() })
+        actions.addView(action("SEBELUMNYA") { playQueueIndex(queueIndex - 1) })
         playButton = action("PUTAR") { togglePlayback() }
         actions.addView(playButton)
+        actions.addView(action("BERIKUTNYA") { playQueueIndex(queueIndex + 1) })
         actions.addView(action("FULLSCREEN") { setFullscreen(!fullscreen) })
         overlay.addView(actions)
         val params = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
@@ -107,6 +117,11 @@ class PlayerActivity : Activity() {
         root.setOnTouchListener { _, _ -> registerActivity(); false }
         setContentView(root)
         registerActivity()
+        queueIds = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS) ?: arrayListOf()
+        queueTitles = intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES) ?: arrayListOf()
+        queueChannels = intent.getStringArrayListExtra(EXTRA_QUEUE_CHANNELS) ?: arrayListOf()
+        queueIndex = intent.getIntExtra(EXTRA_QUEUE_INDEX, -1)
+        playback.setOnCompletionListener { runOnUiThread { playQueueIndex(queueIndex + 1) } }
         handler.post(progressTicker)
 
         val url = intent.getStringExtra(EXTRA_MEDIA_URL)
@@ -123,6 +138,25 @@ class PlayerActivity : Activity() {
             isClickable = true
             setOnClickListener { click() }
         }
+
+    private fun playQueueIndex(index: Int) {
+        if (resolvingQueueItem || index !in queueIds.indices) return
+        resolvingQueueItem = true
+        timeLabel.text = "Menyiapkan lagu berikutnya…"
+        karaokeProvider.resolve(queueIds[index]) { result ->
+            runOnUiThread {
+                resolvingQueueItem = false
+                result.onSuccess { stream ->
+                    queueIndex = index
+                    titleLabel.text = stream.title
+                    playback.play(stream.streamUrl)
+                    registerActivity()
+                }.onFailure { error ->
+                    timeLabel.text = error.message ?: "Lagu berikutnya gagal dimuat."
+                }
+            }
+        }
+    }
 
     private fun togglePlayback() {
         if (playback.isPlaying()) playback.pause() else playback.resume()
@@ -187,5 +221,9 @@ class PlayerActivity : Activity() {
         const val EXTRA_MEDIA_URL = "media_url"
         const val EXTRA_TITLE = "media_title"
         const val EXTRA_VIDEO_ID = "media_video_id"
+        const val EXTRA_QUEUE_IDS = "queue_ids"
+        const val EXTRA_QUEUE_TITLES = "queue_titles"
+        const val EXTRA_QUEUE_CHANNELS = "queue_channels"
+        const val EXTRA_QUEUE_INDEX = "queue_index"
     }
 }
