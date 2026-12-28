@@ -3,6 +3,8 @@ package dev.andikune.iokorokorotv
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -20,9 +22,15 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.os.Handler
+import android.os.Looper
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 import dev.andikune.iokorokorotv.data.KaraokeDatabase
 import dev.andikune.iokorokorotv.data.QueueItem
 import dev.andikune.iokorokorotv.youtube.KaraokeSearchResult
@@ -36,6 +44,16 @@ class MainActivity : Activity() {
     private val backgroundColor = KoroTheme.background
     private val accent = KoroTheme.accent
     private lateinit var content: LinearLayout
+    private lateinit var body: LinearLayout
+    private lateinit var playerPanel: PersistentPlayerPanel
+    private var recommendationContainer: LinearLayout? = null
+    private var recommendationsLoaded = false
+    private var recommendationItems: List<KaraokeSearchResult> = emptyList()
+    private val recommendationProvider = NewPipeKaraokeSearchProvider()
+    private val thumbnailExecutor = Executors.newFixedThreadPool(3)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var activeQueue: List<QueueItem> = emptyList()
+    private var activeQueueIndex = -1
     private lateinit var navItems: List<TextView>
     private lateinit var settingsIcon: KoroGearIconView
     private var activeSection = 0
@@ -130,14 +148,30 @@ class MainActivity : Activity() {
             leftMargin = ui.dp(6)
         })
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        body = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            isFocusable = false
+        }
+        playerPanel = PersistentPlayerPanel(this, ui)
+        playerPanel.onPrevious = { playPreviousInQueue() }
+        playerPanel.onNext = { playNextInQueue() }
+        body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+
         val scroll = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            isFocusable = false
         }
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.dp(22), ui.dp(18), ui.dp(22), ui.dp(24)) }
-        val contentWidth = if (ui.widthDp > 1280) ui.contentWidthDp else ViewGroup.LayoutParams.MATCH_PARENT
-        scroll.addView(content, FrameLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(24))
+        }
+        scroll.addView(content, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showHome()
         navItems.firstOrNull()?.requestFocus()
@@ -167,6 +201,8 @@ class MainActivity : Activity() {
         activeSection = 0
         content.removeAllViews()
         addSearchPanel(0)
+        addRecommendationsSection()
+        loadRecommendations()
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -276,6 +312,105 @@ class MainActivity : Activity() {
         content.addView(panel, params)
     }
 
+    private fun addRecommendationsSection() {
+        addSectionTitle("Rekomendasi video")
+        addSectionSubtitle("Thumbnail dan judul lagu karaoke pilihan")
+        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        recommendationContainer = container
+        if (recommendationItems.isEmpty()) {
+            container.addView(label("Memuat rekomendasi karaoke…", 12, KoroTheme.textSecondary, false).apply {
+                setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
+                setBackgroundDrawable(rounded(KoroTheme.surface, 14))
+            })
+        } else {
+            renderRecommendations(container)
+        }
+        content.addView(container, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun loadRecommendations() {
+        if (recommendationsLoaded) return
+        recommendationsLoaded = true
+        recommendationProvider.search("lagu karaoke populer Indonesia") { result ->
+            runOnUiThread {
+                if (activityDestroyed || isFinishing) return@runOnUiThread
+                recommendationItems = result.getOrDefault(emptyList()).take(10)
+                recommendationContainer?.let { container ->
+                    container.removeAllViews()
+                    if (recommendationItems.isEmpty()) {
+                        container.addView(label("Rekomendasi belum tersedia. Gunakan kolom pencarian untuk menemukan lagu.", 12, KoroTheme.textSecondary, false).apply {
+                            setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
+                            setBackgroundDrawable(rounded(KoroTheme.surface, 14))
+                        })
+                    } else renderRecommendations(container)
+                }
+            }
+        }
+    }
+
+    private fun renderRecommendations(container: LinearLayout) {
+        container.removeAllViews()
+        recommendationItems.forEach { item ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                contentDescription = "Putar rekomendasi ${item.title}"
+                setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7))
+                setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
+                setOnClickListener { resolveAndPlay(item) }
+            }
+            val thumbnail = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundDrawable(rounded(KoroTheme.surfaceRaised, 9))
+                contentDescription = "Thumbnail ${item.title}"
+            }
+            row.addView(thumbnail, LinearLayout.LayoutParams(ui.dp(104), ui.dp(60)))
+            loadThumbnail(item.thumbnailUrl, thumbnail)
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(ui.dp(10), 0, ui.dp(4), 0)
+            }
+            details.addView(label(item.title, 12, KoroTheme.textPrimary, true).apply { maxLines = 2 })
+            details.addView(label(item.channelName.ifBlank { "Karaoke" }, 10, KoroTheme.textSecondary, false).apply {
+                maxLines = 1
+                setPadding(0, ui.dp(3), 0, 0)
+            })
+            row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(76))
+            lp.bottomMargin = ui.dp(5)
+            container.addView(row, lp)
+        }
+    }
+
+    private fun loadThumbnail(url: String?, imageView: ImageView) {
+        if (url.isNullOrBlank()) return
+        imageView.tag = url
+        thumbnailExecutor.execute {
+            val bitmap = runCatching {
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Mozilla/5.0 iOKoro-KoroTV")
+                }
+                try {
+                    connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                } finally {
+                    connection.disconnect()
+                }
+            }.getOrNull()
+            if (bitmap != null) {
+                mainHandler.post {
+                    if (!activityDestroyed && imageView.tag == url) imageView.setImageBitmap(bitmap)
+                }
+            }
+        }
+    }
+
     private fun focusSearchField() {
         activeSearchInput?.let { input ->
             input.requestFocus()
@@ -345,17 +480,15 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (activityDestroyed || isFinishing) return@runOnUiThread
                 resolved.onSuccess { stream ->
-                                        startActivity(Intent(this, PlayerActivity::class.java)
-                        .putExtra(PlayerActivity.EXTRA_MEDIA_URL, stream.streamUrl)
-                        .putExtra(PlayerActivity.EXTRA_TITLE, stream.title)
-                        .putExtra(PlayerActivity.EXTRA_VIDEO_ID, item.videoId)
-                        .putExtra(PlayerActivity.EXTRA_CHANNEL, stream.channelName).apply {
-                            if (!queueItems.isNullOrEmpty() && queueIndex >= 0) {
-                                putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_IDS, ArrayList(queueItems.map { it.videoId }))
-                                putStringArrayListExtra(PlayerActivity.EXTRA_QUEUE_TITLES, ArrayList(queueItems.map { it.title }))
-                                putExtra(PlayerActivity.EXTRA_QUEUE_INDEX, queueIndex)
-                            }
-                        })
+                    if (!queueItems.isNullOrEmpty() && queueIndex >= 0) {
+                        activeQueue = queueItems
+                        activeQueueIndex = queueIndex
+                    } else {
+                        activeQueue = emptyList()
+                        activeQueueIndex = -1
+                    }
+                    playerPanel.play(stream.streamUrl, stream.title, stream.channelName)
+                    database.recordPlayback(item.videoId, stream.title, stream.channelName)
                 }.onFailure { if (!isFinishing) toast(it.message ?: "Stream tidak dapat diputar.") }
             }
         }
@@ -363,12 +496,24 @@ class MainActivity : Activity() {
 
     private fun playQueueItem(items: List<QueueItem>, index: Int) {
         if (index !in items.indices) return
+        activeQueue = items
+        activeQueueIndex = index
         val item = items[index]
         resolveAndPlay(
             KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)),
             items,
             index
         )
+    }
+
+    private fun playNextInQueue() {
+        val next = activeQueueIndex + 1
+        if (activeQueue.isNotEmpty() && next in activeQueue.indices) playQueueItem(activeQueue, next)
+    }
+
+    private fun playPreviousInQueue() {
+        val previous = activeQueueIndex - 1
+        if (activeQueue.isNotEmpty() && previous in activeQueue.indices) playQueueItem(activeQueue, previous)
     }
 
     private fun showQueue() {
@@ -624,6 +769,47 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && ::body.isInitialized && ::playerPanel.isInitialized) {
+            val focused = currentFocus
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && focused != null && isDescendantOf(focused, playerPanel)) {
+                val target = firstFocusable(content)
+                if (target != null) {
+                    target.requestFocus()
+                    return true
+                }
+            }
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && focused != null && isDescendantOf(focused, content)) {
+                val next = android.view.FocusFinder.getInstance().findNextFocus(body, focused, View.FOCUS_LEFT)
+                if (next == null || !isDescendantOf(next, content)) {
+                    playerPanel.requestPlayFocus()
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun isDescendantOf(view: View, parent: ViewGroup): Boolean {
+        var current: View? = view
+        while (current != null) {
+            if (current === parent) return true
+            current = current.parent as? View
+        }
+        return false
+    }
+
+    private fun firstFocusable(view: View): View? {
+        if (view.isFocusable && view.visibility == View.VISIBLE && view.isEnabled) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                val found = firstFocusable(view.getChildAt(index))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && activeSection != 0) { showSection(0); return true }
         return super.onKeyDown(keyCode, event)
@@ -633,6 +819,9 @@ class MainActivity : Activity() {
         activityDestroyed = true
         searchGeneration++
         karaokeProvider.shutdown()
+        recommendationProvider.shutdown()
+        thumbnailExecutor.shutdownNow()
+        if (::playerPanel.isInitialized) playerPanel.release()
         database.close()
         if (::updateChecker.isInitialized) updateChecker.shutdown()
         super.onDestroy()
