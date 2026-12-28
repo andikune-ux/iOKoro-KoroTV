@@ -136,5 +136,6 @@ class PlayerActivity : Activity() {
     companion object {
         const val EXTRA_MEDIA_URL = "media_url"
         const val EXTRA_TITLE = "media_title"
+        const val EXTRA_VIDEO_ID = "media_video_id"
     }
 }
