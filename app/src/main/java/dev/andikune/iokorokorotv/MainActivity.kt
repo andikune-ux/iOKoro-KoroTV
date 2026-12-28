@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private val accent = KoroTheme.accent
     private lateinit var content: LinearLayout
     private lateinit var navItems: List<TextView>
+    private lateinit var settingsIcon: TextView
     private var activeSection = 0
     private var searchGeneration = 0
     private var activeSearchInput: EditText? = null
@@ -90,7 +91,7 @@ class MainActivity : Activity() {
             clipChildren = false
         }
         val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val titles = listOf("⌂ Beranda", "♫ Antrian", "♡ Favorit", "⚙ Pengaturan")
+        val titles = listOf("⌂ Beranda", "♫ Antrian", "♡ Favorit")
         navItems = titles.mapIndexed { index, title ->
             label(title, 14, if (index == 0) KoroTheme.textPrimary else KoroTheme.textSecondary, true).apply {
                 gravity = Gravity.CENTER
@@ -112,6 +113,19 @@ class MainActivity : Activity() {
         }
         navScroll.addView(navContainer)
         header.addView(navScroll, LinearLayout.LayoutParams(0, ui.dp(54), 1f))
+        settingsIcon = label("⚙", 23, KoroTheme.textSecondary, true).apply {
+            gravity = Gravity.CENTER
+            contentDescription = "Pengaturan"
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
+            setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 16))
+            setOnClickListener { showSection(3) }
+        }
+        header.addView(settingsIcon, LinearLayout.LayoutParams(ui.dp(50), ui.touchHeight(50)).apply {
+            leftMargin = ui.dp(6)
+        })
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -136,6 +150,8 @@ class MainActivity : Activity() {
             view.setTextColor(if (i == index) KoroTheme.textPrimary else KoroTheme.textSecondary)
             view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18))
         }
+        settingsIcon.setTextColor(if (index == 3) KoroTheme.textPrimary else KoroTheme.textSecondary)
+        settingsIcon.setBackgroundDrawable(focusBackground(if (index == 3) accent else Color.TRANSPARENT, 16))
         when (index) {
             0 -> showHome()
             1 -> showQueue()
