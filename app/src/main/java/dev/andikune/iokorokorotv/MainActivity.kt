@@ -68,6 +68,7 @@ class MainActivity : Activity() {
             isHorizontalScrollBarEnabled = false
             isFillViewport = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            isSmoothScrollingEnabled = true
         }
         val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = listOf("⌂ Beranda", "⌕ Cari Lagu", "♫ Antrian", "♡ Favorit", "⚙ Pengaturan")
@@ -84,7 +85,10 @@ class MainActivity : Activity() {
         navScroll.addView(navContainer)
         header.addView(navScroll, LinearLayout.LayoutParams(0, 54, 1f))
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 18, 22, 24) }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -173,13 +177,14 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(14, 12, 14, 12)
-            setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
+            setBackgroundDrawable(focusBackground(0xFF24244F.toInt(), 14))
             isFocusable = true
+            isFocusableInTouchMode = true
         }
         card.addView(label(item.title, 16, Color.WHITE, true))
         card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, 0xFFBDB9DA.toInt(), false))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(actionButton("PUTAR") { resolveAndPlay(item) }, LinearLayout.LayoutParams(0, 44, 1f))
+        actions.addView(actionButton("PUTAR") { resolveAndPlay(item) }, LinearLayout.LayoutParams(0, 48, 1f))
         actions.addView(actionButton("ANTRIKAN") {
             database.addToQueue(item.videoId, item.title, item.channelName)
             toast("Ditambahkan ke antrian")
@@ -311,6 +316,9 @@ class MainActivity : Activity() {
             isFocusable = true
             isFocusableInTouchMode = true
             isAllCaps = false
+            minHeight = 48
+            minWidth = 64
+            setPadding(12, 8, 12, 8)
             setTextColor(Color.WHITE)
             setBackgroundDrawable(focusBackground(0xFF30305F.toInt(), 12))
             setOnClickListener { click() }
