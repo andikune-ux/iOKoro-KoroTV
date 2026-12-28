@@ -26,4 +26,16 @@ class KaraokeQueryTest {
         assertEquals(MatchType.KARAOKE, KaraokeQuery.classify("Lagu Tanpa Vokal"))
         assertEquals(MatchType.INSTRUMENTAL, KaraokeQuery.classify("Piano Only"))
     }
+
+    @Test fun normalizesPunctuationAndUnicodeTitles() {
+        assertEquals(MatchType.MINUS_ONE, KaraokeQuery.classify("Lagu — MINUS-ONE (Official)"))
+        assertEquals(MatchType.BACKING_TRACK, KaraokeQuery.classify("Backing.Track • HD"))
+        assertEquals(MatchType.KARAOKE, KaraokeQuery.classify("Lagu tanpa-vokal"))
+        assertEquals(MatchType.INSTRUMENTAL, KaraokeQuery.classify("Piano—Only"))
+    }
+
+    @Test fun rejectsUnrelatedTitles() {
+        assertEquals(MatchType.OTHER, KaraokeQuery.classify("Official Music Video"))
+        assertEquals(MatchType.OTHER, KaraokeQuery.classify("Live Concert"))
+    }
 }
