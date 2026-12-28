@@ -11,6 +11,7 @@ class LegacyPlayerEngine : PlaybackEngine {
     private var surface: SurfaceView? = null
     private var surfaceCallback: SurfaceHolder.Callback? = null
     private var prepared = false
+    private var playWhenReady = true
     private var completionListener: (() -> Unit)? = null
     private var errorListener: ((String) -> Unit)? = null
     private var statusListener: ((String?) -> Unit)? = null
@@ -40,11 +41,17 @@ class LegacyPlayerEngine : PlaybackEngine {
         player = next
         next.setAudioStreamType(AudioManager.STREAM_MUSIC)
         surface?.let { next.setDisplay(it.holder) }
+        playWhenReady = true
         statusListener?.invoke("Memuat stream…")
-        next.setOnPreparedListener { prepared = true; statusListener?.invoke(null); it.start() }
+        next.setOnPreparedListener {
+            prepared = true
+            statusListener?.invoke(null)
+            if (playWhenReady) it.start()
+        }
         next.setOnCompletionListener { prepared = true; completionListener?.invoke() }
         next.setOnErrorListener { mp, what, extra ->
             prepared = false
+            playWhenReady = false
             val message = "Pemutaran gagal (kode $what/$extra)."
             statusListener?.invoke(message)
             errorListener?.invoke(message)
@@ -64,12 +71,19 @@ class LegacyPlayerEngine : PlaybackEngine {
         }
     }
 
-    override fun pause() { if (isPlaying()) player?.pause() }
-    override fun resume() { try { if (prepared) player?.start() } catch (_: IllegalStateException) { } }
+    override fun pause() {
+        playWhenReady = false
+        if (isPlaying()) player?.pause()
+    }
+    override fun resume() {
+        playWhenReady = true
+        try { if (prepared && !isPlaying()) player?.start() } catch (_: IllegalStateException) { }
+    }
     override fun stop() {
         val old = player
         player = null
         prepared = false
+        playWhenReady = false
         try { old?.stop() } catch (_: Exception) { }
         old?.release()
     }
