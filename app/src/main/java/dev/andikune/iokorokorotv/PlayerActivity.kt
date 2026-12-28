@@ -96,15 +96,15 @@ class PlayerActivity : Activity() {
 
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(24), ui.dp(18), ui.dp(24), ui.dp(18))
-            setBackgroundColor(0xB5101030.toInt())
+            setPadding(ui.dp(28), ui.dp(20), ui.dp(28), ui.dp(20))
+            setBackgroundColor(0xE610121B.toInt())
         }
         titleLabel = TextView(this).apply {
             text = intent.getStringExtra(EXTRA_TITLE) ?: "iOKoro-KoroTV"
-            textSize = ui.sp(20f)
+            textSize = ui.sp(22f)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setTextColor(Color.WHITE)
+            setTextColor(KoroTheme.textPrimary)
         }
         overlay.addView(titleLabel)
         timeLabel = TextView(this).apply {
@@ -202,22 +202,22 @@ class PlayerActivity : Activity() {
             this.text = text
             textSize = ui.sp(14f)
             setTextColor(Color.WHITE)
-            setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14))
+            setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(14))
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
             minHeight = ui.touchHeight(48)
             setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
-                    setColor(0xFF854DFF.toInt())
-                    cornerRadius = ui.dp(12).toFloat()
+                    setColor(KoroTheme.accent)
+                    cornerRadius = ui.dp(16).toFloat()
                 })
                 addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
-                    setColor(0xFF51408A.toInt())
-                    cornerRadius = 12f
+                    setColor(KoroTheme.accentPressed)
+                    cornerRadius = ui.dp(16).toFloat()
                 })
                 addState(intArrayOf(), GradientDrawable().apply {
-                    setColor(0xFF29294F.toInt())
+                    setColor(KoroTheme.surfaceRaised)
                     cornerRadius = 12f
                 })
             })
