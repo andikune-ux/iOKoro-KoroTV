@@ -11,7 +11,6 @@ permissions:
 
 jobs:
   release:
-    # Publish only after a successful manual CI run or an explicitly marked release commit.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'main' &&
@@ -33,16 +32,32 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
           path: release-files
+      - name: Verify release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_COUNT="$(find release-files -maxdepth 1 -type f -name '*.apk' | wc -l)"
+          if [ "$APK_COUNT" -ne 1 ]; then
+            echo "::error::Diharapkan tepat satu APK release; ditemukan $APK_COUNT."
+            exit 1
+          fi
+          APK="$(find release-files -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          if [[ "$APK" == *debug* ]]; then
+            echo "::error::APK debug tidak boleh dipublikasikan sebagai release."
+            exit 1
+          fi
       - name: Read application version
         id: version
         shell: bash
         run: |
           VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          if [ -z "$VERSION_NAME" ]; then
-            echo "versionName tidak ditemukan pada app/build.gradle.kts" >&2
+          VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "versionName/versionCode tidak ditemukan." >&2
             exit 1
           fi
           echo "tag=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
