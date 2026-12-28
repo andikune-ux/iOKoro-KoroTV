@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
@@ -61,17 +62,27 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(16, 17, 49))
         }
         header.addView(label("🎤 iOKoro-KoroTV", 21, Color.WHITE, true), LinearLayout.LayoutParams(0, 54, 1f))
-        val titles = listOf("⌂ Beranda", "⌕ Cari Lagu", "♫ Antrian", "♡ Favorit", "⚙")
+        val brand = label("🎤 iOKoro-KoroTV", 21, Color.WHITE, true)
+        header.addView(brand, LinearLayout.LayoutParams(210, 54))
+        val navScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+        val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val titles = listOf("⌂ Beranda", "⌕ Cari Lagu", "♫ Antrian", "♡ Favorit", "⚙ Pengaturan")
         navItems = titles.mapIndexed { index, title ->
             label(title, 14, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(10, 10, 10, 10)
                 isFocusable = true
                 isClickable = true
-                setBackgroundDrawable(rounded(if (index == 0) accent else Color.TRANSPARENT, 18))
+                setBackgroundDrawable(focusBackground(if (index == 0) accent else Color.TRANSPARENT, 18))
                 setOnClickListener { showSection(index) }
-            }.also { header.addView(it, LinearLayout.LayoutParams(-2, 46)) }
+            }.also { navContainer.addView(it, LinearLayout.LayoutParams(-2, 46)) }
         }
+        navScroll.addView(navContainer)
+        header.addView(navScroll, LinearLayout.LayoutParams(0, 54, 1f))
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val scroll = ScrollView(this)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 18, 22, 24) }
@@ -79,6 +90,7 @@ class MainActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showHome()
+        navItems.firstOrNull()?.requestFocus()
     }
 
     private fun showSection(index: Int) {
@@ -87,7 +99,7 @@ class MainActivity : Activity() {
             karaokeProvider.cancelSearch()
         }
         activeSection = index
-        navItems.forEachIndexed { i, view -> view.setBackgroundDrawable(rounded(if (i == index) accent else Color.TRANSPARENT, 18)) }
+        navItems.forEachIndexed { i, view -> view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18)) }
         when (index) {
             0 -> showHome()
             1 -> showSearch()
@@ -172,13 +184,19 @@ class MainActivity : Activity() {
             database.addToQueue(item.videoId, item.title, item.channelName)
             toast("Ditambahkan ke antrian")
         }, LinearLayout.LayoutParams(0, 44, 1f))
-        actions.addView(actionButton(if (database.isFavorite(item.videoId)) "★" else "♡") {
+        val favoriteButton = actionButton(if (database.isFavorite(item.videoId)) "★ FAVORIT" else "♡ FAVORIT") { }
+        favoriteButton.setOnClickListener {
             if (database.isFavorite(item.videoId)) {
-                database.removeFavorite(item.videoId); toast("Dihapus dari favorit")
+                database.removeFavorite(item.videoId)
+                favoriteButton.text = "♡ FAVORIT"
+                toast("Dihapus dari favorit")
             } else {
-                database.addFavorite(item.videoId, item.title, item.channelName); toast("Disimpan ke favorit")
+                database.addFavorite(item.videoId, item.title, item.channelName)
+                favoriteButton.text = "★ FAVORIT"
+                toast("Disimpan ke favorit")
             }
-        }, LinearLayout.LayoutParams(0, 44, 1f))
+        }
+        actions.addView(favoriteButton, LinearLayout.LayoutParams(0, 44, 1f))
         card.addView(actions)
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, 10)
@@ -201,7 +219,7 @@ class MainActivity : Activity() {
                                 putExtra(PlayerActivity.EXTRA_QUEUE_INDEX, queueIndex)
                             }
                         })
-                }.onFailure { toast(it.message ?: "Stream tidak dapat diputar.") }
+                }.onFailure { if (!isFinishing) toast(it.message ?: "Stream tidak dapat diputar.") }
             }
         }
     }
@@ -280,7 +298,22 @@ class MainActivity : Activity() {
     }
 
     private fun actionButton(text: String, click: () -> Unit): Button =
-        Button(this).apply { this.text = text; isFocusable = true; setOnClickListener { click() } }
+        Button(this).apply {
+            this.text = text
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setBackgroundDrawable(focusBackground(0xFF30305F.toInt(), 12))
+            setOnClickListener { click() }
+        }
+
+    private fun focusBackground(normalColor: Int, radius: Int): android.graphics.drawable.StateListDrawable =
+        android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), rounded(accent, radius))
+            addState(intArrayOf(android.R.attr.state_pressed), rounded(0xFF51408A.toInt(), radius))
+            addState(intArrayOf(), rounded(normalColor, radius))
+        }
 
     private fun addSectionTitle(title: String) {
         content.addView(label(title, 23, Color.WHITE, true).apply { setPadding(0, 18, 0, 10) })
