@@ -13,4 +13,5 @@ interface PlaybackEngine {
     fun durationMs(): Long
     fun positionMs(): Long
     fun seekTo(positionMs: Long)
+    fun setOnCompletionListener(listener: (() -> Unit)?)
 }
