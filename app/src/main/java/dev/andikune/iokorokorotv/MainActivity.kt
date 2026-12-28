@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -77,6 +79,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 setPadding(10, 10, 10, 10)
                 isFocusable = true
+                isFocusableInTouchMode = true
                 isClickable = true
                 setBackgroundDrawable(focusBackground(if (index == 0) accent else Color.TRANSPARENT, 18))
                 setOnClickListener { showSection(index) }
@@ -144,13 +147,17 @@ class MainActivity : Activity() {
         addSectionTitle("Cari Lagu Karaoke")
         val input = EditText(this).apply {
             hint = "Masukkan judul lagu atau penyanyi"
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
             setHintTextColor(0xFFB7B5D0.toInt()); setTextColor(Color.WHITE); textSize = 18f
             setSingleLine(true); setPadding(18, 14, 18, 14)
+            isFocusable = true
+            isFocusableInTouchMode = true
             setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
         }
         content.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, 58)
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val searchButton = actionButton("CARI KARAOKE") {
+        val performSearch: () -> Unit = {
             val query = input.text?.toString().orEmpty().trim()
             if (query.isNotEmpty()) {
                 results.removeAllViews()
@@ -168,6 +175,14 @@ class MainActivity : Activity() {
                 }
             }
         }
+        input.setOnEditorActionListener { _, actionId, event ->
+            val enterPressed = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || enterPressed) {
+                performSearch()
+                true
+            } else false
+        }
+        val searchButton = actionButton("CARI KARAOKE") { performSearch() }
         content.addView(searchButton, LinearLayout.LayoutParams.MATCH_PARENT, 54)
         content.addView(results)
         input.requestFocus()
