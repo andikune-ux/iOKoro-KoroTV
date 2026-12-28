@@ -34,6 +34,7 @@ class PlayerActivity : Activity() {
     private var queueTitles: ArrayList<String> = arrayListOf()
     private var queueIndex = -1
     private var resolvingQueueItem = false
+    @Volatile private var activityDestroyed = false
     private lateinit var root: FrameLayout
     private var controlsVisible = true
     private var fullscreen = false
@@ -163,6 +164,7 @@ class PlayerActivity : Activity() {
         timeLabel.text = "Menyiapkan lagu berikutnya…"
         karaokeProvider.resolve(queueIds[index]) { result ->
             runOnUiThread {
+                if (activityDestroyed || isFinishing) return@runOnUiThread
                 resolvingQueueItem = false
                 result.onSuccess { stream ->
                     queueIndex = index
@@ -250,6 +252,7 @@ class PlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
         handler.removeCallbacks(enterFullscreen)
         handler.removeCallbacks(hideControlsRunnable)
         handler.removeCallbacks(progressTicker)
