@@ -44,7 +44,11 @@ class PersistentPlayerPanel(
                 statusLabel.text = "SEDANG DIPUTAR  •  " + formatTime(playback.positionMs()) +
                     " / " + formatTime(playback.durationMs())
                 playButton.text = "Ⅱ  JEDA"
-                placeholder.visibility = View.GONE
+                if (placeholder.visibility == View.VISIBLE) {
+                    placeholder.animate().alpha(0f).setDuration(190L).withEndAction {
+                        if (!released) placeholder.visibility = View.GONE
+                    }.start()
+                }
             } else {
                 playButton.text = "▶  PUTAR"
             }
@@ -56,7 +60,10 @@ class PersistentPlayerPanel(
         orientation = VERTICAL
         gravity = Gravity.TOP
         setPadding(ui.dp(12), ui.dp(14), ui.dp(12), ui.dp(12))
-        setBackgroundColor(KoroTheme.header)
+        setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(KoroTheme.header, KoroTheme.surface)
+        ).apply { cornerRadius = ui.dp(22).toFloat() })
         descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
 
         addView(TextView(context).apply {
@@ -151,6 +158,7 @@ class PersistentPlayerPanel(
         playback.setOnCompletionListener {
             post { if (!released) onNext?.invoke() }
         }
+        KoroMotion.animateIn(this, 90L, ui.dp(12).toFloat())
         handler.post(ticker)
     }
 
@@ -176,6 +184,7 @@ class PersistentPlayerPanel(
                     setColor(KoroTheme.surfaceRaised); cornerRadius = ui.dp(12).toFloat()
                 })
             })
+            KoroMotion.bindFocus(this, 1.055f)
             setOnClickListener { action() }
         }
 
@@ -183,6 +192,7 @@ class PersistentPlayerPanel(
         titleLabel.text = title
         channelLabel.text = channel
         statusLabel.text = "MENYIAPKAN VIDEO…"
+        placeholder.alpha = 1f
         placeholder.visibility = View.VISIBLE
         playback.play(url)
         updatePlayButton()
