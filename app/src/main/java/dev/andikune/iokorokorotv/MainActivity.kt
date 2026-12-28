@@ -61,7 +61,6 @@ class MainActivity : Activity() {
             setPadding(14, 8, 14, 8)
             setBackgroundColor(Color.rgb(16, 17, 49))
         }
-        header.addView(label("🎤 iOKoro-KoroTV", 21, Color.WHITE, true), LinearLayout.LayoutParams(0, 54, 1f))
         val brand = label("🎤 iOKoro-KoroTV", 21, Color.WHITE, true)
         header.addView(brand, LinearLayout.LayoutParams(210, 54))
         val navScroll = HorizontalScrollView(this).apply {
