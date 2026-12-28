@@ -1,6 +1,7 @@
 package dev.andikune.iokorokorotv
 
 import android.app.Activity
+import android.app.Dialog
 import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -22,6 +23,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.os.Handler
@@ -58,6 +60,30 @@ class MainActivity : Activity() {
     private var searchGeneration = 0
     private var activeSearchInput: EditText? = null
     @Volatile private var activityDestroyed = false
+    private var downloadReceiverRegistered = false
+    private var downloadDialog: Dialog? = null
+    private var downloadProgress: ProgressBar? = null
+    private var downloadPercent: TextView? = null
+    private var downloadDetails: TextView? = null
+    private var downloadStatus: TextView? = null
+    private var downloadPauseButton: Button? = null
+    private var downloadCancelButton: Button? = null
+    private var downloadCurrentState: String = UpdateDownloadService.STATE_IDLE
+    private var downloadPopupDismissed = false
+    private val downloadReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action != UpdateDownloadService.ACTION_PROGRESS) return
+            renderDownloadProgress(
+                intent.getStringExtra(UpdateDownloadService.EXTRA_STATE) ?: UpdateDownloadService.STATE_IDLE,
+                intent.getLongExtra(UpdateDownloadService.EXTRA_DOWNLOADED, 0L),
+                intent.getLongExtra(UpdateDownloadService.EXTRA_TOTAL, 0L),
+                intent.getIntExtra(UpdateDownloadService.EXTRA_PERCENT, 0),
+                intent.getFloatExtra(UpdateDownloadService.EXTRA_SPEED, 0f),
+                intent.getLongExtra(UpdateDownloadService.EXTRA_ETA, -1L),
+                intent.getStringExtra(UpdateDownloadService.EXTRA_MESSAGE) ?: "Unduhan"
+            )
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +99,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        registerDownloadReceiver()
+        restoreDownloadProgress()
         if (::content.isInitialized) {
             when (activeSection) {
                 0 -> showHome()
@@ -82,6 +110,274 @@ class MainActivity : Activity() {
             }
         }
         if (::updateChecker.isInitialized) updateChecker.check()
+    }
+
+
+    @Suppress("DEPRECATION")
+    private fun registerDownloadReceiver() {
+        if (downloadReceiverRegistered) return
+        val filter = android.content.IntentFilter(UpdateDownloadService.ACTION_PROGRESS)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(downloadReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(downloadReceiver, filter)
+        }
+        downloadReceiverRegistered = true
+    }
+
+    private fun restoreDownloadProgress() {
+        val prefs = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
+        val state = prefs.getString(UpdateDownloadService.KEY_STATE, UpdateDownloadService.STATE_IDLE) ?: UpdateDownloadService.STATE_IDLE
+        if (state == UpdateDownloadService.STATE_IDLE) return
+        renderDownloadProgress(
+            state,
+            prefs.getLong(UpdateDownloadService.KEY_DOWNLOADED, 0L),
+            prefs.getLong(UpdateDownloadService.KEY_TOTAL, 0L),
+            prefs.getInt(UpdateDownloadService.KEY_PERCENT, 0),
+            prefs.getFloat(UpdateDownloadService.KEY_SPEED, 0f),
+            prefs.getLong(UpdateDownloadService.KEY_ETA, -1L),
+            prefs.getString(UpdateDownloadService.KEY_MESSAGE, "Unduhan") ?: "Unduhan"
+        )
+    }
+
+    private fun renderDownloadProgress(state: String, downloaded: Long, total: Long, percent: Int, speed: Float, eta: Long, message: String) {
+        if (activityDestroyed || isFinishing) return
+        val previousState = downloadCurrentState
+        downloadCurrentState = state
+        if (state == UpdateDownloadService.STATE_DOWNLOADING && previousState != UpdateDownloadService.STATE_DOWNLOADING && previousState != UpdateDownloadService.STATE_PAUSED) {
+            downloadPopupDismissed = false
+        }
+        val safePercent = percent.coerceIn(0, 100)
+        downloadProgress?.progress = safePercent
+        downloadPercent?.text = safePercent.toString() + "%"
+        val totalText = if (total > 0L) formatDownloadSize(total) else "Belum diketahui"
+        val speedText = if (speed > 0f && state == UpdateDownloadService.STATE_DOWNLOADING) formatDownloadSize(speed.toLong()) + "/dtk" else "—"
+        val etaText = if (eta >= 0L && state == UpdateDownloadService.STATE_DOWNLOADING) formatDuration(eta) else "—"
+        downloadDetails?.text = "Terunduh  " + formatDownloadSize(downloaded) + " / " + totalText +
+            "\nKecepatan  " + speedText + "\nEstimasi  " + etaText
+        downloadStatus?.text = when (state) {
+            UpdateDownloadService.STATE_PAUSED -> "UNDUHAN DIJEDA"
+            UpdateDownloadService.STATE_COMPLETED -> "PEMBARUAN SIAP DIPASANG"
+            UpdateDownloadService.STATE_FAILED -> "UNDUHAN GAGAL  •  " + message
+            UpdateDownloadService.STATE_CANCELLED -> "UNDUHAN DIBATALKAN"
+            else -> "SEDANG MENGUNDUH  •  " + message
+        }
+        val active = state == UpdateDownloadService.STATE_DOWNLOADING || state == UpdateDownloadService.STATE_PAUSED
+        downloadPauseButton?.text = if (state == UpdateDownloadService.STATE_PAUSED) "Lanjutkan" else "Jeda"
+        downloadPauseButton?.visibility = if (active) View.VISIBLE else View.GONE
+        downloadCancelButton?.visibility = if (active) View.VISIBLE else View.GONE
+        if (downloadDialog == null && !downloadPopupDismissed &&
+            (active || state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED)) {
+            createDownloadDialog()
+        }
+        downloadDialog?.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(560)),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun createDownloadDialog() {
+        val dialog = Dialog(this)
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(22), ui.dp(20), ui.dp(22), ui.dp(18))
+            setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(19, 23, 36), Color.rgb(29, 27, 52), Color.rgb(18, 25, 38))
+            ).apply {
+                cornerRadius = ui.dp(24).toFloat()
+                setStroke(ui.dp(1), Color.rgb(76, 75, 112))
+            })
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val brand = TextView(this).apply {
+            text = "iO"
+            textSize = ui.sp(16f)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(KoroTheme.accent, KoroTheme.cyan)
+            ).apply { cornerRadius = ui.dp(11).toFloat() })
+        }
+        header.addView(brand, LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)))
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.dp(11), 0, 0, 0) }
+        heading.addView(TextView(this).apply {
+            text = "iOKORO-KOROTV"
+            textSize = ui.sp(11f)
+            setTextColor(KoroTheme.cyan)
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        heading.addView(TextView(this).apply {
+            text = "Pembaruan aplikasi"
+            textSize = ui.sp(17f)
+            setTextColor(KoroTheme.textPrimary)
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        header.addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val close = TextView(this).apply {
+            text = "×"
+            textSize = ui.sp(27f)
+            gravity = Gravity.CENTER
+            setTextColor(KoroTheme.textSecondary)
+            isFocusable = true
+            isClickable = true
+            contentDescription = "Tutup popup, unduhan tetap berjalan"
+            setOnClickListener { dismissDownloadPopup() }
+        }
+        header.addView(close, LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)))
+        outer.addView(header)
+
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16))
+            setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(29, 34, 51))
+                cornerRadius = ui.dp(18).toFloat()
+                setStroke(ui.dp(1), Color.rgb(58, 66, 91))
+            })
+        }
+        downloadStatus = TextView(this).apply {
+            text = "MENYIAPKAN UNDUHAN"
+            textSize = ui.sp(10f)
+            setTextColor(KoroTheme.cyan)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        statusCard.addView(downloadStatus)
+        downloadPercent = TextView(this).apply {
+            text = "0%"
+            textSize = ui.sp(34f)
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, ui.dp(8), 0, ui.dp(12))
+        }
+        statusCard.addView(downloadPercent)
+        downloadProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
+                android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.rgb(54, 61, 81))
+                    cornerRadius = ui.dp(8).toFloat()
+                },
+                android.graphics.drawable.ClipDrawable(
+                    android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(KoroTheme.accent, KoroTheme.cyan)
+                    ).apply { cornerRadius = ui.dp(8).toFloat() },
+                    Gravity.LEFT,
+                    android.graphics.drawable.ClipDrawable.HORIZONTAL
+                )
+            )).apply {
+                setId(0, android.R.id.background)
+                setId(1, android.R.id.progress)
+            }
+        }
+        statusCard.addView(downloadProgress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(9)))
+        downloadDetails = TextView(this).apply {
+            text = "Terunduh  0 B\nKecepatan  —\nEstimasi  —"
+            textSize = ui.sp(11f)
+            setTextColor(KoroTheme.textSecondary)
+            setPadding(0, ui.dp(13), 0, 0)
+            setLineSpacing(ui.dp(3).toFloat(), 1f)
+        }
+        statusCard.addView(downloadDetails)
+        val statusParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        statusParams.topMargin = ui.dp(20)
+        outer.addView(statusCard, statusParams)
+
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        downloadPauseButton = popupActionButton("Jeda", true) {
+            sendDownloadCommand(if (downloadCurrentState == UpdateDownloadService.STATE_PAUSED) UpdateDownloadService.ACTION_RESUME else UpdateDownloadService.ACTION_PAUSE)
+        }
+        downloadCancelButton = popupActionButton("Batalkan", false) {
+            sendDownloadCommand(UpdateDownloadService.ACTION_CANCEL)
+        }
+        actions.addView(downloadPauseButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f))
+        actions.addView(downloadCancelButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f).apply { leftMargin = ui.dp(10) })
+        val actionParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        actionParams.topMargin = ui.dp(14)
+        outer.addView(actions, actionParams)
+
+        val footer = TextView(this).apply {
+            text = "TUTUP"
+            textSize = ui.sp(11f)
+            gravity = Gravity.CENTER
+            setTextColor(KoroTheme.textSecondary)
+            typeface = Typeface.DEFAULT_BOLD
+            isFocusable = true
+            isClickable = true
+            setPadding(0, ui.dp(14), 0, ui.dp(5))
+            setOnClickListener { dismissDownloadPopup() }
+        }
+        outer.addView(footer)
+        dialog.setContentView(outer)
+        dialog.setOnDismissListener {
+            downloadPopupDismissed = true
+            downloadDialog = null
+            downloadProgress = null
+            downloadPercent = null
+            downloadDetails = null
+            downloadStatus = null
+            downloadPauseButton = null
+            downloadCancelButton = null
+        }
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialog.window?.attributes = dialog.window?.attributes?.apply { dimAmount = 0.72f }
+        dialog.setCancelable(true)
+        downloadDialog = dialog
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(560)),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        downloadPauseButton?.requestFocus()
+        KoroMotion.animateIn(outer, 0L, 12f)
+    }
+
+    private fun popupActionButton(title: String, primary: Boolean, action: () -> Unit): Button {
+        return Button(this).apply {
+            text = title
+            textSize = ui.sp(12f)
+            isAllCaps = false
+            isFocusable = true
+            setTextColor(Color.WHITE)
+            setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                if (primary) intArrayOf(KoroTheme.accent, Color.rgb(93, 78, 210))
+                else intArrayOf(Color.rgb(56, 62, 81), Color.rgb(45, 51, 68))
+            ).apply { cornerRadius = ui.dp(13).toFloat() })
+            setOnClickListener { action() }
+            KoroMotion.bindFocus(this, 1.04f)
+        }
+    }
+
+    private fun dismissDownloadPopup() {
+        downloadPopupDismissed = true
+        downloadDialog?.dismiss()
+    }
+
+    private fun sendDownloadCommand(action: String) {
+        val command = Intent(this, UpdateDownloadService::class.java).setAction(action)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(command) else startService(command)
+        } catch (error: Exception) {
+            toast("Aksi unduhan gagal: " + (error.message ?: "kesalahan"))
+        }
+    }
+
+    private fun formatDownloadSize(bytes: Long): String = if (bytes >= 1024L * 1024L)
+        String.format("%.1f MB", bytes / (1024f * 1024f))
+    else if (bytes >= 1024L) String.format("%.0f KB", bytes / 1024f) else bytes.toString() + " B"
+
+    private fun formatDuration(seconds: Long): String = when {
+        seconds >= 3600 -> (seconds / 3600).toString() + "j " + ((seconds % 3600) / 60) + "m"
+        seconds >= 60 -> (seconds / 60).toString() + "m " + (seconds % 60) + "d"
+        else -> seconds.toString() + " detik"
     }
 
     private fun buildScreen() {
@@ -577,6 +873,11 @@ class MainActivity : Activity() {
         content.addView(about, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addSectionTitle("Pembaruan aplikasi")
         addActionCard("↻  Periksa pembaruan") { updateChecker.check(showUpToDate = true, force = true) }
+        val updateState = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
+            .getString(UpdateDownloadService.KEY_STATE, UpdateDownloadService.STATE_IDLE)
+        if (updateState != null && updateState != UpdateDownloadService.STATE_IDLE) {
+            addActionCard("▣  Tampilkan progres unduhan") { downloadPopupDismissed = false; restoreDownloadProgress() }
+        }
         if (!updateChecker.hasStorageAccess()) {
             addActionCard("Izin folder pembaruan") { updateChecker.requestStorageAccess() }
             addEmptyCard("Izinkan akses file agar APK tersimpan di Internal storage/iOKoro-KoroTV/Pembaruan Aplikasi.")
@@ -827,6 +1128,11 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        if (downloadReceiverRegistered) {
+            runCatching { unregisterReceiver(downloadReceiver) }
+            downloadReceiverRegistered = false
+        }
+        downloadDialog?.dismiss()
         searchGeneration++
         karaokeProvider.shutdown()
         recommendationProvider.shutdown()
