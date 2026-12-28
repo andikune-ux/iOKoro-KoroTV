@@ -99,6 +99,13 @@ class PlayerActivity : Activity() {
             setPadding(ui.dp(28), ui.dp(20), ui.dp(28), ui.dp(20))
             setBackgroundColor(0xE610121B.toInt())
         }
+        overlay.addView(TextView(this).apply {
+            text = "SEDANG DIPUTAR  •  iOKORO"
+            textSize = ui.sp(10f)
+            setTextColor(Color.rgb(196, 170, 255))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, ui.dp(5))
+        })
         titleLabel = TextView(this).apply {
             text = intent.getStringExtra(EXTRA_TITLE) ?: "iOKoro-KoroTV"
             textSize = ui.sp(22f)
@@ -107,11 +114,17 @@ class PlayerActivity : Activity() {
             setTextColor(KoroTheme.textPrimary)
         }
         overlay.addView(titleLabel)
+        overlay.addView(TextView(this).apply {
+            text = intent.getStringExtra(EXTRA_CHANNEL).orEmpty()
+            textSize = ui.sp(12f)
+            setTextColor(KoroTheme.textSecondary)
+            setPadding(0, ui.dp(3), 0, ui.dp(6))
+        })
         timeLabel = TextView(this).apply {
             text = "00:00 / 00:00"
             textSize = ui.sp(13f)
             maxLines = 2
-            setTextColor(Color.WHITE)
+            setTextColor(KoroTheme.textSecondary)
         }
         overlay.addView(timeLabel)
         progress = SeekBar(this).apply {
@@ -137,12 +150,12 @@ class PlayerActivity : Activity() {
         }
         overlay.addView(progress, LinearLayout.LayoutParams(-1, -2))
         val actions = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        actions.addView(action("KEMBALI") { finish() })
-        actions.addView(action("SEBELUMNYA") { playQueueIndex(queueIndex - 1) })
-        playButton = action("PUTAR") { togglePlayback() }
-        actions.addView(playButton)
-        actions.addView(action("BERIKUTNYA") { playQueueIndex(queueIndex + 1) })
-        actions.addView(action("FULLSCREEN") { setFullscreen(!fullscreen) })
+        actions.addView(action("KEMBALI") { finish() }, actionLayoutParams())
+        actions.addView(action("SEBELUMNYA") { playQueueIndex(queueIndex - 1) }, actionLayoutParams())
+        playButton = action("▶  PUTAR") { togglePlayback() }
+        actions.addView(playButton, actionLayoutParams())
+        actions.addView(action("BERIKUTNYA") { playQueueIndex(queueIndex + 1) }, actionLayoutParams())
+        actions.addView(action("FULLSCREEN") { setFullscreen(!fullscreen) }, actionLayoutParams())
         val actionsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isFillViewport = true
@@ -197,10 +210,16 @@ class PlayerActivity : Activity() {
         if (!url.isNullOrBlank()) playback.play(url)
     }
 
+    private fun actionLayoutParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(-2, ui.touchHeight(50)).apply {
+            leftMargin = ui.dp(4)
+            rightMargin = ui.dp(4)
+        }
+
     private fun action(text: String, click: () -> Unit): TextView =
         TextView(this).apply {
             this.text = text
-            textSize = ui.sp(14f)
+            textSize = ui.sp(13f)
             setTextColor(Color.WHITE)
             setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(14))
             isFocusable = true
@@ -218,7 +237,7 @@ class PlayerActivity : Activity() {
                 })
                 addState(intArrayOf(), GradientDrawable().apply {
                     setColor(KoroTheme.surfaceRaised)
-                    cornerRadius = 12f
+                    cornerRadius = ui.dp(16).toFloat()
                 })
             })
             setOnClickListener { click(); registerActivity() }
