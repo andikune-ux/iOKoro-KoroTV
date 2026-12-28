@@ -30,7 +30,7 @@ object KaraokeQuery {
 
     fun classify(title: String): MatchType {
         val normalized = title.toLowerCase(java.util.Locale.ROOT)
-            .replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
         return when {
             listOf("karaoke", "no vocal", "no vocals", "without vocal", "sing along", "tanpa vokal", "tanpa vocal")
