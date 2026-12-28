@@ -177,6 +177,7 @@ class PlayerActivity : Activity() {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
+        keepFocusedChildVisible(actionsScroll, actions)
         overlay.addView(actionsScroll, LinearLayout.LayoutParams(-1, -2))
         val params = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
         root.addView(overlay, params)
@@ -224,6 +225,26 @@ class PlayerActivity : Activity() {
 
         val url = intent.getStringExtra(EXTRA_MEDIA_URL)
         if (!url.isNullOrBlank()) playback.play(url)
+    }
+
+    private fun keepFocusedChildVisible(scroll: HorizontalScrollView, container: ViewGroup) {
+        fun bind(view: View) {
+            if (view.isFocusable) {
+                view.setOnFocusChangeListener { focused, hasFocus ->
+                    if (hasFocus) {
+                        scroll.post {
+                            val rect = android.graphics.Rect(0, 0, focused.width, focused.height)
+                            scroll.offsetDescendantRectToMyCoords(focused, rect)
+                            scroll.smoothScrollTo((rect.left - ui.dp(12)).coerceAtLeast(0), 0)
+                        }
+                    }
+                }
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) bind(view.getChildAt(index))
+            }
+        }
+        bind(container)
     }
 
     private fun actionLayoutParams(): LinearLayout.LayoutParams =
