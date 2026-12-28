@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var navItems: List<TextView>
     private var activeSection = 0
     private var searchGeneration = 0
+    private var activeSearchInput: EditText? = null
     @Volatile private var activityDestroyed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,10 +53,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::content.isInitialized && activeSection == 2) showQueue()
-        if (::content.isInitialized && activeSection == 3) showFavorites()
-        if (::content.isInitialized && activeSection == 0) showHome()
-        if (::content.isInitialized && activeSection == 4) showSettings()
+        if (::content.isInitialized) {
+            when (activeSection) {
+                0 -> showHome()
+                1 -> showQueue()
+                2 -> showFavorites()
+                else -> showSettings()
+            }
+        }
         if (::updateChecker.isInitialized) updateChecker.check()
     }
 
@@ -85,7 +90,7 @@ class MainActivity : Activity() {
             clipChildren = false
         }
         val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val titles = listOf("⌂ Beranda", "⌕ Cari Lagu", "♫ Antrian", "♡ Favorit", "⚙ Pengaturan")
+        val titles = listOf("⌂ Beranda", "♫ Antrian", "♡ Favorit", "⚙ Pengaturan")
         navItems = titles.mapIndexed { index, title ->
             label(title, 14, if (index == 0) KoroTheme.textPrimary else KoroTheme.textSecondary, true).apply {
                 gravity = Gravity.CENTER
@@ -122,7 +127,7 @@ class MainActivity : Activity() {
     }
 
     private fun showSection(index: Int) {
-        if (activeSection == 1 && index != 1) {
+        if (activeSection != index) {
             searchGeneration++
             karaokeProvider.cancelSearch()
         }
@@ -133,9 +138,8 @@ class MainActivity : Activity() {
         }
         when (index) {
             0 -> showHome()
-            1 -> showSearch()
-            2 -> showQueue()
-            3 -> showFavorites()
+            1 -> showQueue()
+            2 -> showFavorites()
             else -> showSettings()
         }
     }
@@ -143,6 +147,7 @@ class MainActivity : Activity() {
     private fun showHome() {
         activeSection = 0
         content.removeAllViews()
+        addSearchPanel(0)
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -154,7 +159,7 @@ class MainActivity : Activity() {
         hero.addView(label("Temukan lagu favorit, susun antrean, lalu nikmati karaoke di layar besar.", 16, KoroTheme.textPrimary, false))
         hero.addView(label("KARAOKE  •  INSTRUMENTAL  •  MINUS ONE", 12, Color.WHITE, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(10)) })
         val heroActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        heroActions.addView(actionButton("⌕  Cari lagu") { showSection(1) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
+        heroActions.addView(actionButton("⌕  Cari lagu") { focusSearchField() }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
         heroActions.addView(actionButton("♫  Buka antrean") { showSection(2) }.apply { setTextColor(Color.WHITE); setBackgroundDrawable(focusBackground(KoroTheme.accentPressed, 14)) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.dp(8) })
         if (ui.isCompactPhone) {
             val heroActionScroll = HorizontalScrollView(this).apply {
@@ -186,22 +191,31 @@ class MainActivity : Activity() {
         else history.take(4).forEach { addStoredItem(it, true) }
     }
 
-    private fun showSearch() {
-        activeSection = 1
-        content.removeAllViews()
-        addSectionTitle("Temukan lagu")
-        addSectionSubtitle("Cari judul atau penyanyi. Hasil difokuskan pada karaoke, instrumental, dan minus one.")
-        val input = EditText(this).apply {
-            hint = "Masukkan judul lagu atau penyanyi"
-            inputType = InputType.TYPE_CLASS_TEXT
-            imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setHintTextColor(KoroTheme.textSecondary); setTextColor(Color.WHITE); textSize = ui.sp(18f)
-            setSingleLine(true); setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14))
-            isFocusable = true
-            isFocusableInTouchMode = true
+    private fun addSearchPanel(section: Int) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
             setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
-        content.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(58))
+        panel.addView(label("Cari lagu langsung", 17, KoroTheme.textPrimary, true))
+        panel.addView(label("Judul lagu atau penyanyi • karaoke, instrumental, minus one", 12, KoroTheme.textSecondary, false).apply {
+            setPadding(0, ui.dp(3), 0, ui.dp(10))
+        })
+        val input = EditText(this).apply {
+            hint = "Ketik judul lagu atau penyanyi"
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setHintTextColor(KoroTheme.textSecondary)
+            setTextColor(Color.WHITE)
+            textSize = ui.sp(16f)
+            setSingleLine(true)
+            setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12))
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setBackgroundDrawable(rounded(KoroTheme.background, 14))
+        }
+        activeSearchInput = input
+        panel.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(54))
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val performSearch: () -> Unit = {
             val query = input.text?.toString().orEmpty().trim()
@@ -209,16 +223,21 @@ class MainActivity : Activity() {
                 (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
                     ?.hideSoftInputFromWindow(input.windowToken, 0)
                 results.removeAllViews()
-                results.addView(label("Mencari lagu karaoke…", 15, Color.WHITE, false))
+                results.addView(label("Mencari lagu karaoke…", 14, KoroTheme.textSecondary, false))
                 val generation = ++searchGeneration
                 karaokeProvider.search(query) { response ->
                     runOnUiThread {
-                        if (activityDestroyed || generation != searchGeneration || activeSection != 1 || isFinishing) return@runOnUiThread
+                        if (activityDestroyed || generation != searchGeneration || activeSection != section || isFinishing) return@runOnUiThread
                         results.removeAllViews()
                         response.onSuccess { items ->
-                            if (items.isEmpty()) results.addView(label("Tidak ditemukan hasil yang cocok dengan kategori karaoke.", 15, Color.WHITE, false))
-                            else items.forEach { addSearchResult(results, it) }
-                        }.onFailure { error -> results.addView(label(error.message ?: "Pencarian gagal.", 15, 0xFFFF9B9B.toInt(), false)) }
+                            if (items.isEmpty()) {
+                                results.addView(label("Tidak ditemukan hasil yang cocok dengan kategori karaoke.", 14, KoroTheme.textSecondary, false))
+                            } else {
+                                items.forEach { addSearchResult(results, it) }
+                            }
+                        }.onFailure { error ->
+                            results.addView(label(error.message ?: "Pencarian gagal.", 14, 0xFFFF9B9B.toInt(), false))
+                        }
                     }
                 }
             }
@@ -230,10 +249,20 @@ class MainActivity : Activity() {
                 true
             } else false
         }
-        val searchButton = actionButton("CARI KARAOKE") { performSearch() }
-        content.addView(searchButton, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(54))
-        content.addView(results)
-        input.requestFocus()
+        panel.addView(actionButton("⌕  CARI KARAOKE") { performSearch() },
+            LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(48))
+        panel.addView(results, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        params.bottomMargin = ui.dp(14)
+        content.addView(panel, params)
+    }
+
+    private fun focusSearchField() {
+        activeSearchInput?.let { input ->
+            input.requestFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     private fun addSearchResult(parent: LinearLayout, item: KaraokeSearchResult) {
@@ -324,17 +353,18 @@ class MainActivity : Activity() {
     }
 
     private fun showQueue() {
-        activeSection = 2
+        activeSection = 1
         content.removeAllViews()
+        addSearchPanel(1)
         val items = database.getQueue()
         addSectionTitle("Antrean pemutaran")
         addSectionSubtitle("${items.size} lagu menunggu giliran")
         if (items.isEmpty()) {
-            addEmptyCard("Antrean masih kosong. Tambahkan lagu dari halaman Cari Lagu.")
-            addActionCard("⌕  Cari lagu untuk antrean") { showSection(1) }
+            addEmptyCard("Antrean masih kosong. Cari lagu melalui kolom di atas.")
+            addActionCard("⌕  Cari lagu untuk antrean") { focusSearchField() }
         } else {
             addActionCard("▶  Putar seluruh antrean") { playQueueItem(items, 0) }
-            addActionCard("＋  Tambah lagu lagi") { showSection(1) }
+            addActionCard("＋  Tambah lagu lagi") { focusSearchField() }
         }
         items.forEach { item ->
             addStoredItem(item, false, true)
@@ -343,20 +373,22 @@ class MainActivity : Activity() {
     }
 
     private fun showFavorites() {
-        activeSection = 3
+        activeSection = 2
         content.removeAllViews()
+        addSearchPanel(2)
         val items = database.getFavorites()
         addSectionTitle("Koleksi favorit")
         addSectionSubtitle("${items.size} lagu tersimpan untuk sesi karaoke berikutnya")
         if (items.isEmpty()) {
-            addEmptyCard("Belum ada favorit. Simpan lagu dari hasil pencarian.")
-            addActionCard("⌕  Temukan lagu") { showSection(1) }
+            addEmptyCard("Belum ada favorit. Cari lagu melalui kolom di atas.")
+            addActionCard("⌕  Temukan lagu") { focusSearchField() }
         }
         items.forEach { addStoredItem(it, false, false, true) }
     }
 
     private fun showSettings() {
-        activeSection = 4
+        activeSection = 3
+        activeSearchInput = null
         content.removeAllViews()
         addSectionTitle("Pengaturan")
         addSectionSubtitle("Kelola aplikasi dan sesi karaoke")
