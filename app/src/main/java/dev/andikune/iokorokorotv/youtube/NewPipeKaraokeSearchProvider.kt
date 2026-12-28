@@ -1,9 +1,12 @@
 package dev.andikune.iokorokorotv.youtube
 
 import java.net.HttpURLConnection
+import android.os.Build
 import java.net.URL
 import java.io.ByteArrayOutputStream
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request as ExtractorRequest
 import org.schabi.newpipe.extractor.downloader.Response
@@ -154,10 +157,50 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
             val result = runCatching {
                 initializeExtractor()
                 val info = StreamInfo.getInfo(sourceUrl)
-                val stream = info.videoStreams
-                    .filter { it.isUrl && it.content.startsWith("http", true) }
-                    .maxByOrNull { it.height }
-                    ?: throw IllegalStateException("Tidak ada stream video karaoke yang dapat diputar.")
+                val maxPreferredHeight = if (Build.VERSION.SDK_INT < 16) 480 else 1080
+                val candidates = info.videoStreams.filter {
+                    it.isUrl && it.content.startsWith("http", true) && !it.isVideoOnly()
+                }
+                val stream = candidates.minWithOrNull(
+                    compareBy<VideoStream>(
+                        {
+                            when {
+                                it.height <= 0 -> 5000
+                                it.height <= maxPreferredHeight -> maxPreferredHeight - it.height
+                                else -> 1000 + it.height - maxPreferredHeight
+                            }
+                        },
+                        {
+                            val suffix = it.format?.suffix?.toLowerCase(Locale.ROOT)
+                            if (Build.VERSION.SDK_INT < 16) {
+                                when (suffix) {
+                                    "mp4" -> 0
+                                    "3gp" -> 1
+                                    "webm" -> 2
+                                    else -> 3
+                                }
+                            } else {
+                                when (suffix) {
+                                    "mp4" -> 0
+                                    "webm" -> 1
+                                    "3gp" -> 2
+                                    else -> 3
+                                }
+                            }
+                        },
+                        {
+                            when (it.deliveryMethod) {
+                                DeliveryMethod.PROGRESSIVE_HTTP -> 0
+                                DeliveryMethod.HLS -> 1
+                                DeliveryMethod.DASH -> 2
+                                DeliveryMethod.SS -> 3
+                                DeliveryMethod.TORRENT -> 4
+                            }
+                        }
+                    )
+                ) ?: throw IllegalStateException(
+                    "Tidak ada stream video dengan audio gabungan yang dapat diputar."
+                )
                 ResolvedKaraokeStream(
                     streamUrl = stream.content,
                     title = info.name,
