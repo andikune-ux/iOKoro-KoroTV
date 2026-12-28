@@ -24,7 +24,7 @@ android {
         targetSdk = 34
         val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         versionCode = runNumber?.coerceAtLeast(1) ?: 1
-        versionName = if (runNumber != null) "0.1.$runNumber" else "0.1.0"
+        versionName = System.getenv("APP_VERSION_NAME") ?: "0.1.0"
         multiDexEnabled = true
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
