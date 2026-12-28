@@ -68,6 +68,7 @@ class MainActivity : Activity() {
     private var downloadStatus: TextView? = null
     private var downloadPauseButton: Button? = null
     private var downloadCancelButton: Button? = null
+    private var downloadInstallButton: Button? = null
     private var downloadCurrentState: String = UpdateDownloadService.STATE_IDLE
     private var downloadPopupDismissed = false
     private val downloadReceiver = object : android.content.BroadcastReceiver() {
@@ -166,6 +167,7 @@ class MainActivity : Activity() {
         downloadPauseButton?.text = if (state == UpdateDownloadService.STATE_PAUSED) "Lanjutkan" else "Jeda"
         downloadPauseButton?.visibility = if (active) View.VISIBLE else View.GONE
         downloadCancelButton?.visibility = if (active) View.VISIBLE else View.GONE
+        downloadInstallButton?.visibility = if (state == UpdateDownloadService.STATE_COMPLETED) View.VISIBLE else View.GONE
         if (downloadDialog == null && !downloadPopupDismissed &&
             (active || state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED)) {
             createDownloadDialog()
@@ -297,6 +299,13 @@ class MainActivity : Activity() {
         }
         actions.addView(downloadPauseButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f))
         actions.addView(downloadCancelButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f).apply { leftMargin = ui.dp(10) })
+        downloadInstallButton = popupActionButton("Instal", true) {
+            val fileName = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
+                .getString(UpdateDownloadService.KEY_NAME, "") ?: ""
+            dismissDownloadPopup()
+            updateChecker.install(java.io.File(updateChecker.downloadDirectory(), fileName))
+        }.apply { visibility = View.GONE }
+        actions.addView(downloadInstallButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f).apply { leftMargin = ui.dp(10) })
         val actionParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         actionParams.topMargin = ui.dp(14)
         outer.addView(actions, actionParams)
@@ -323,6 +332,7 @@ class MainActivity : Activity() {
             downloadStatus = null
             downloadPauseButton = null
             downloadCancelButton = null
+            downloadInstallButton = null
         }
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
