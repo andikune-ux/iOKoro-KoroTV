@@ -30,8 +30,8 @@ class MainActivity : Activity() {
     private lateinit var database: KaraokeDatabase
     private lateinit var ui: ResponsiveUi
     private lateinit var updateChecker: UpdateChecker
-    private val backgroundColor = Color.rgb(13, 14, 43)
-    private val accent = Color.rgb(133, 61, 255)
+    private val backgroundColor = KoroTheme.background
+    private val accent = KoroTheme.accent
     private lateinit var content: LinearLayout
     private lateinit var navItems: List<TextView>
     private var activeSection = 0
@@ -69,7 +69,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
-            setBackgroundColor(Color.rgb(16, 17, 49))
+            setBackgroundColor(KoroTheme.header)
         }
         val brand = label("🎤 iOKoro-KoroTV", 16, Color.WHITE, true).apply {
             isSingleLine = true
@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = listOf("⌂ Beranda", "⌕ Cari Lagu", "♫ Antrian", "♡ Favorit", "⚙ Pengaturan")
         navItems = titles.mapIndexed { index, title ->
-            label(title, 14, Color.WHITE, true).apply {
+            label(title, 14, KoroTheme.textSecondary, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
                 isFocusable = true
@@ -133,11 +133,11 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(30), ui.dp(24), ui.dp(30), ui.dp(24))
-            setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(69, 22, 145), Color.rgb(28, 89, 190))).apply { cornerRadius = ui.dp(24).toFloat() })
+            setPadding(ui.dp(34), ui.dp(28), ui.dp(34), ui.dp(28))
+            setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(91, 54, 174), Color.rgb(27, 116, 166))).apply { cornerRadius = ui.dp(26).toFloat() })
         }
         hero.addView(label("Karaoke Pilihan Hari Ini", 30, Color.WHITE, true))
-        hero.addView(label("Pilih lagu dan mulai bernyanyi", 18, Color.rgb(225, 218, 255), false))
+        hero.addView(label("Pilih lagu dan mulai bernyanyi", 18, Color.rgb(224, 231, 255), false))
         hero.addView(label("Karaoke • Instrumental • Minus One • Backing Track", 13, Color.WHITE, false))
         content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addSectionTitle("Mulai Cari Lagu")
@@ -160,11 +160,11 @@ class MainActivity : Activity() {
             hint = "Masukkan judul lagu atau penyanyi"
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setHintTextColor(0xFFB7B5D0.toInt()); setTextColor(Color.WHITE); textSize = ui.sp(18f)
+            setHintTextColor(KoroTheme.textSecondary); setTextColor(Color.WHITE); textSize = ui.sp(18f)
             setSingleLine(true); setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14))
             isFocusable = true
             isFocusableInTouchMode = true
-            setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
         content.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(58))
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -204,8 +204,8 @@ class MainActivity : Activity() {
     private fun addSearchResult(parent: LinearLayout, item: KaraokeSearchResult) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
-            setBackgroundDrawable(focusBackground(0xFF24244F.toInt(), 14))
+            setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(16))
+            setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -213,7 +213,7 @@ class MainActivity : Activity() {
             setOnClickListener { resolveAndPlay(item) }
         }
         card.addView(label(item.title, 16, Color.WHITE, true))
-        card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, 0xFFBDB9DA.toInt(), false))
+        card.addView(label(item.channelName + " • " + item.matchType.name.replace('_', ' '), 12, KoroTheme.textSecondary, false))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val playAction = actionButton("PUTAR") { resolveAndPlay(item) }.apply { minWidth = 96 }
         actions.addView(playAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
@@ -314,7 +314,7 @@ class MainActivity : Activity() {
     private fun addStoredItem(item: QueueItem, history: Boolean, removable: Boolean = false, favorite: Boolean = false) {
         val card = LinearLayout(this).apply {
             orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10)); setBackgroundDrawable(rounded(0xFF24244F.toInt(), 14))
+            setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -325,7 +325,7 @@ class MainActivity : Activity() {
             setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 10))
         }
         details.addView(label(item.title, 15, Color.WHITE, true))
-        details.addView(label(item.channel, 12, 0xFFBDB9DA.toInt(), false))
+        details.addView(label(item.channel, 12, KoroTheme.textSecondary, false))
         details.setOnClickListener {
             if (removable) playQueueItem(database.getQueue(), database.getQueue().indexOfFirst { it.position == item.position })
             else resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)))
@@ -382,25 +382,25 @@ class MainActivity : Activity() {
             minWidth = ui.dp(64)
             textSize = ui.sp(14f)
             setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
-            setTextColor(Color.WHITE)
-            setBackgroundDrawable(focusBackground(0xFF30305F.toInt(), 12))
+            setTextColor(KoroTheme.textPrimary)
+            setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 14))
             setOnClickListener { click() }
         }
 
     private fun focusBackground(normalColor: Int, radius: Int): android.graphics.drawable.StateListDrawable =
         android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), rounded(accent, radius))
-            addState(intArrayOf(android.R.attr.state_pressed), rounded(0xFF51408A.toInt(), radius))
+            addState(intArrayOf(android.R.attr.state_pressed), rounded(KoroTheme.accentPressed, radius))
             addState(intArrayOf(), rounded(normalColor, radius))
         }
 
     private fun addSectionTitle(title: String) {
-        content.addView(label(title, 23, Color.WHITE, true).apply { setPadding(0, ui.dp(18), 0, ui.dp(10)) })
+        content.addView(label(title, 25, KoroTheme.textPrimary, true).apply { setPadding(0, ui.dp(22), 0, ui.dp(12)) })
     }
 
     private fun addEmptyCard(message: String) {
-        content.addView(label(message, 15, 0xFFD5D2EF.toInt(), false).apply {
-            setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(18)); setBackgroundDrawable(rounded(0xFF202047.toInt(), 14))
+        content.addView(label(message, 15, KoroTheme.textSecondary, false).apply {
+            setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(18)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
