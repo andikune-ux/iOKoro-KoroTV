@@ -29,7 +29,6 @@ class PlayerActivity : Activity() {
     private val karaokeProvider = NewPipeKaraokeSearchProvider()
     private var queueIds: ArrayList<String> = arrayListOf()
     private var queueTitles: ArrayList<String> = arrayListOf()
-    private var queueChannels: ArrayList<String> = arrayListOf()
     private var queueIndex = -1
     private var resolvingQueueItem = false
     private lateinit var root: FrameLayout
@@ -119,7 +118,6 @@ class PlayerActivity : Activity() {
         registerActivity()
         queueIds = intent.getStringArrayListExtra(EXTRA_QUEUE_IDS) ?: arrayListOf()
         queueTitles = intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES) ?: arrayListOf()
-        queueChannels = intent.getStringArrayListExtra(EXTRA_QUEUE_CHANNELS) ?: arrayListOf()
         queueIndex = intent.getIntExtra(EXTRA_QUEUE_INDEX, -1)
         playback.setOnCompletionListener { runOnUiThread { playQueueIndex(queueIndex + 1) } }
         playback.setOnErrorListener { message -> runOnUiThread { timeLabel.text = message } }
@@ -143,6 +141,7 @@ class PlayerActivity : Activity() {
     private fun playQueueIndex(index: Int) {
         if (resolvingQueueItem || index !in queueIds.indices) return
         resolvingQueueItem = true
+        titleLabel.text = queueTitles.getOrNull(index) ?: "Menyiapkan lagu…"
         timeLabel.text = "Menyiapkan lagu berikutnya…"
         karaokeProvider.resolve(queueIds[index]) { result ->
             runOnUiThread {
@@ -214,6 +213,7 @@ class PlayerActivity : Activity() {
         handler.removeCallbacks(enterFullscreen)
         handler.removeCallbacks(progressTicker)
         if (::playback.isInitialized) playback.release()
+        karaokeProvider.shutdown()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onDestroy()
     }
@@ -224,7 +224,6 @@ class PlayerActivity : Activity() {
         const val EXTRA_VIDEO_ID = "media_video_id"
         const val EXTRA_QUEUE_IDS = "queue_ids"
         const val EXTRA_QUEUE_TITLES = "queue_titles"
-        const val EXTRA_QUEUE_CHANNELS = "queue_channels"
         const val EXTRA_QUEUE_INDEX = "queue_index"
     }
 }
