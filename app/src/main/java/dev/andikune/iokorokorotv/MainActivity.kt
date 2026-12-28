@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = listOf("⌂ Beranda", "⌕ Cari Lagu", "♫ Antrian", "♡ Favorit", "⚙ Pengaturan")
         navItems = titles.mapIndexed { index, title ->
-            label(title, 14, KoroTheme.textSecondary, true).apply {
+            label(title, 14, if (index == 0) KoroTheme.textPrimary else KoroTheme.textSecondary, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
                 isFocusable = true
@@ -117,7 +117,7 @@ class MainActivity : Activity() {
             karaokeProvider.cancelSearch()
         }
         activeSection = index
-        navItems.forEachIndexed { i, view -> view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18)) }
+        navItems.forEachIndexed { i, view ->\n            view.setTextColor(if (i == index) KoroTheme.textPrimary else KoroTheme.textSecondary)\n            view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18))\n        }
         when (index) {
             0 -> showHome()
             1 -> showSearch()
@@ -137,7 +137,7 @@ class MainActivity : Activity() {
             setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(91, 54, 174), Color.rgb(27, 116, 166))).apply { cornerRadius = ui.dp(26).toFloat() })
         }
         hero.addView(label("Karaoke Pilihan Hari Ini", 30, Color.WHITE, true))
-        hero.addView(label("Pilih lagu dan mulai bernyanyi", 18, Color.rgb(224, 231, 255), false))
+        hero.addView(label("Pilih lagu dan mulai bernyanyi", 18, KoroTheme.textPrimary, false))
         hero.addView(label("Karaoke • Instrumental • Minus One • Backing Track", 13, Color.WHITE, false))
         content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addSectionTitle("Mulai Cari Lagu")
