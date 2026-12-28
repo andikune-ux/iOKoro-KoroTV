@@ -15,6 +15,9 @@ Use JDK 17 and Gradle 8.2.1:
 gradle :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
 ```
 
+## Legacy compatibility
+The ExoPlayer library declares API 16 as its own minimum. The app keeps API 14 and uses a narrowly scoped manifest merger override because the ExoPlayer implementation is loaded reflectively only on API 16+. API 14–15 use the framework MediaPlayer path. This split must be verified on real API 14–15 hardware before claiming full playback support.
+
 ## Compatibility note
 The playback engines accept resolved media URLs. YouTube extraction, service-policy review, dependency compatibility and licensing review must be completed before enabling a production YouTube resolver. API 14–15 MediaPlayer support depends on the stream/container/codec supplied by the source and device firmware.
 
