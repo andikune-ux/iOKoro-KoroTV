@@ -27,7 +27,7 @@ data class ResolvedKaraokeStream(
 class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     @Volatile private var initialized = false
-    private val searchCache = HashMap<String, Pair<Long, List<KaraokeSearchResult>>>()
+    private val searchCache = LinkedHashMap<String, Pair<Long, List<KaraokeSearchResult>>>()
     @Volatile private var searchTask: Future<*>? = null
 
     @Synchronized
@@ -134,7 +134,13 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 found.values.toList()
             }
             if (result.isSuccess) {
-                synchronized(searchCache) { searchCache[cacheKey] = System.currentTimeMillis() to result.getOrThrow() }
+                synchronized(searchCache) {
+                    if (!searchCache.containsKey(cacheKey) && searchCache.size >= MAX_CACHED_QUERIES) {
+                        val oldestKey = searchCache.entries.minByOrNull { it.value.first }?.key
+                        if (oldestKey != null) searchCache.remove(oldestKey)
+                    }
+                    searchCache[cacheKey] = System.currentTimeMillis() to result.getOrThrow()
+                }
             }
             callback(result)
         }
@@ -172,6 +178,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
 
     companion object {
         private const val SEARCH_CACHE_TTL_MS = 5 * 60 * 1000L
+        private const val MAX_CACHED_QUERIES = 30
         private const val MAX_PAGES_PER_QUERY = 2
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
