@@ -49,11 +49,21 @@ jobs:
             echo "::error::Metadata versi tidak valid: $VERSION_NAME"
             exit 1
           fi
+          RUN_NUMBER="$(cat release-files/run-number.txt)"
+          if ! [[ "$RUN_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::Nomor workflow tidak valid: $RUN_NUMBER"
+            exit 1
+          fi
           echo "tag=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "run_number=$RUN_NUMBER" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: iOKoro-KoroTV ${{ steps.version.outputs.tag }}
+          name: iOKoro-KoroTV ${{ steps.version.outputs.tag }} #${{ steps.version.outputs.run_number }}
           target_commitish: ${{ github.event.workflow_run.head_sha }}
+          body: |
+            Build CI: #${{ steps.version.outputs.run_number }}
+
+            Rilis berdasarkan tag versi berurutan dari tag Git sebelumnya.
           generate_release_notes: true
           files: release-files/*.apk
