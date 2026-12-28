@@ -45,9 +45,15 @@ class PersistentPlayerPanel(
                     " / " + formatTime(playback.durationMs())
                 playButton.text = "Ⅱ  JEDA"
                 if (placeholder.visibility == View.VISIBLE) {
-                    placeholder.animate().alpha(0f).setDuration(190L).withEndAction {
-                        if (!released) placeholder.visibility = View.GONE
-                    }.start()
+                    placeholder.animate().alpha(0f).setDuration(190L)
+                        .setListener(object : android.animation.Animator.AnimatorListener {
+                            override fun onAnimationStart(animation: android.animation.Animator) {}
+                            override fun onAnimationCancel(animation: android.animation.Animator) {}
+                            override fun onAnimationRepeat(animation: android.animation.Animator) {}
+                            override fun onAnimationEnd(animation: android.animation.Animator) {
+                                if (!released) placeholder.visibility = View.GONE
+                            }
+                        }).start()
                 }
             } else {
                 playButton.text = "▶  PUTAR"
