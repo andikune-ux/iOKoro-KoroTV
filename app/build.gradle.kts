@@ -13,6 +13,7 @@ android {
         targetSdk = 28
         versionCode = 1
         versionName = "0.1.0"
+        multiDexEnabled = true
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
 
@@ -42,6 +43,7 @@ android {
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.22")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    implementation("androidx.multidex:multidex:2.0.1")
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     testImplementation("junit:junit:4.13.2")
