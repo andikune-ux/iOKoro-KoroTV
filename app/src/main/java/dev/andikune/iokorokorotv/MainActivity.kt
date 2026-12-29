@@ -802,7 +802,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, ui.dp(2))
         }
         recommendationScroll = recommendationListScroll
-        recommendationListScroll.addView(container, ScrollView.LayoutParams(
+        recommendationListScroll.addView(container, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
         // Tampilkan enam baris rekomendasi sekaligus; guliran tetap berada di dalam daftar.
@@ -1203,7 +1203,7 @@ class MainActivity : Activity() {
                 isNestedScrollingEnabled = false
                 clipToPadding = false
                 setPadding(0, ui.dp(2), 0, ui.dp(4))
-                addView(queueItemsContainer, ScrollView.LayoutParams(
+                addView(queueItemsContainer, ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ))
             }
