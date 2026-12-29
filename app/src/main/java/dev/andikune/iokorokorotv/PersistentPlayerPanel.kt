@@ -104,7 +104,10 @@ class PersistentPlayerPanel(
         val detailsPanel = LinearLayout(context).apply {
             orientation = VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            if (ui.isCompactPhone) setPadding(ui.gap(7), 0, ui.gap(3), 0)
+            if (ui.isCompactPhone) {
+                setPadding(ui.gap(5), ui.gap(3), ui.gap(5), ui.gap(3))
+                setBackgroundColor(0xB8090B11.toInt())
+            }
         }
 
         if (!ui.isCompactPhone) detailsPanel.addView(TextView(context).apply {
@@ -142,7 +145,7 @@ class PersistentPlayerPanel(
             gravity = Gravity.CENTER
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 28 else 46), 1f))
+        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
         playButton = makeButton(if (ui.isCompactPhone) "▶" else "▶  PUTAR") {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             updatePlayButton()
@@ -151,9 +154,15 @@ class PersistentPlayerPanel(
             leftMargin = ui.gap(5); rightMargin = ui.gap(5)
         })
         controls.addView(makeButton(if (ui.isCompactPhone) "›" else "⏭") { onNext?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
-        detailsPanel.addView(controls, LayoutParams(-1, ui.touchHeight(if (ui.isCompactPhone) 28 else 50)))
-        if (ui.isCompactPhone) addView(detailsPanel, LayoutParams(0, -1, 0.58f))
-        else addView(detailsPanel, LayoutParams(-1, -2))
+        detailsPanel.addView(controls, LayoutParams(-1, ui.touchHeight(if (ui.isCompactPhone) 40 else 50)))
+        if (ui.isCompactPhone) {
+            // Keep the video at the left; put title and controls over its lower edge.
+            videoFrame.addView(detailsPanel, FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
+            ))
+        } else {
+            addView(detailsPanel, LayoutParams(-1, -2))
+        }
 
         playback.setOnStatusListener { message ->
             post {
