@@ -810,8 +810,10 @@ class MainActivity : Activity() {
             primaryActions.addView(playAction, LinearLayout.LayoutParams(0, ui.touchHeight(44), 1f))
             primaryActions.addView(queueAction, LinearLayout.LayoutParams(0, ui.touchHeight(44), 1f).apply { leftMargin = ui.gap(7) })
             actions.addView(primaryActions, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            actions.addView(favoriteButton, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(44).also { })
-                .also { (it.layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.gap(6) }
+            actions.addView(favoriteButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                ui.touchHeight(44)
+            ).apply { topMargin = ui.gap(6) })
         } else {
             playAction.minWidth = ui.dp(96)
             queueAction.minWidth = ui.dp(112)
