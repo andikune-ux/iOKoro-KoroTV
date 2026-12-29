@@ -68,6 +68,9 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeQueue: List<QueueItem> = emptyList()
     private var activeQueueIndex = -1
+    private var currentPlaybackItem: KaraokeSearchResult? = null
+    private var celebrationDialog: KaraokeCelebrationDialog? = null
+    private var lastCelebrationScore = -1
     private lateinit var navItems: List<TextView>
     private lateinit var settingsIcon: KoroGearIconView
     private var activeSection = 0
@@ -589,6 +592,7 @@ class MainActivity : Activity() {
         playerPanel = PersistentPlayerPanel(this, ui)
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
+        playerPanel.onPlaybackCompleted = { showKaraokeCelebration() }
         playerPanel.onQueueItemSelected = { selected ->
             showVideoActionDialog(
                 KaraokeSearchResult(selected.videoId, selected.title, selected.channel, null, null,
@@ -1009,6 +1013,7 @@ class MainActivity : Activity() {
     }
 
     private fun resolveAndPlay(item: KaraokeSearchResult, queueItems: List<QueueItem>? = null, queueIndex: Int = -1) {
+        currentPlaybackItem = item
         val requestId = ++playbackRequestGeneration
         playerPanel.showLoading(item.title, item.channelName.ifBlank { "Karaoke" })
         karaokeProvider.resolve(item.videoId) { resolved ->
@@ -1099,6 +1104,65 @@ class MainActivity : Activity() {
             currentQueue,
             0
         )
+    }
+
+    private fun showKaraokeCelebration() {
+        if (activityDestroyed || isFinishing || celebrationDialog != null) return
+        val messages = listOf(
+            "Luar biasa!",
+            "Penampilan yang hebat!",
+            "Kamu keren!",
+            "Suaramu mantap!",
+            "Terus semangat!",
+            "Penampilan mengagumkan!",
+            "Bakatmu luar biasa!",
+            "Kamu tampil dengan hebat!",
+            "Makin percaya diri, ya!",
+            "Energi panggungmu luar biasa!"
+        )
+        var score = kotlin.random.Random.nextInt(72, 101)
+        if (score == lastCelebrationScore) score = if (score >= 100) 72 else score + 1
+        lastCelebrationScore = score
+        val currentItem = currentPlaybackItem
+        val popup = KaraokeCelebrationDialog(
+            this,
+            score,
+            messages[kotlin.random.Random.nextInt(messages.size)],
+            onRestart = {
+                celebrationDialog = null
+                if (currentItem != null) resolveAndPlay(currentItem)
+            },
+            onNext = {
+                celebrationDialog = null
+                playCelebrationNext()
+            }
+        )
+        celebrationDialog = popup
+        popup.show()
+    }
+
+    private fun playCelebrationNext() {
+        val queued = database.getQueue().firstOrNull()
+        if (queued != null) {
+            playNextInQueue()
+            return
+        }
+
+        val currentId = currentPlaybackItem?.videoId
+        val currentIndex = recommendationItems.indexOfFirst { it.videoId == currentId }
+        val nextRecommendation = if (currentIndex >= 0) {
+            recommendationItems.drop(currentIndex + 1).firstOrNull { it.videoId != currentId }
+                ?: recommendationItems.firstOrNull { it.videoId != currentId }
+        } else {
+            recommendationItems.firstOrNull { it.videoId != currentId }
+        }
+
+        if (nextRecommendation != null) {
+            playNow(nextRecommendation)
+        } else {
+            toast("Belum ada rekomendasi video berikutnya.")
+            playerPanel.showError("Video selesai. Pilih lagu lain dari Cocok Buat Kamu atau cari lagu karaoke.")
+        }
     }
 
     private fun playPreviousInQueue() {
