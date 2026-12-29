@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     private var recommendationScroll: ScrollView? = null
     private var recommendationSectionCard: View? = null
     private var recommendationsLoaded = false
+    private var recommendationsLoading = false
     private var recommendationItems: List<KaraokeSearchResult> = emptyList()
     private var recommendationScrollY = 0
     private var recommendationFocusedVideoId: String? = null
@@ -817,26 +818,65 @@ class MainActivity : Activity() {
         applyDeveloperTextSelection(container, isCopyTextEnabled())
     }
 
-    private fun loadRecommendations() {
-        if (recommendationsLoaded) return
-        recommendationsLoaded = true
+    private fun loadRecommendations(retry: Boolean = false) {
+        if (recommendationsLoading || (recommendationsLoaded && !retry)) return
+        if (retry) recommendationsLoaded = false
+        recommendationsLoading = true
+        recommendationContainer?.let { container ->
+            container.removeAllViews()
+            container.addView(label("Memuat rekomendasi karaoke…", 12, KoroTheme.textSecondary, false).apply {
+                setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
+            })
+        }
         recommendationProvider.search("lagu karaoke populer Indonesia") { result ->
             runOnUiThread {
                 if (activityDestroyed || isFinishing) return@runOnUiThread
-                recommendationItems = result.getOrDefault(emptyList())
+                recommendationsLoading = false
+                result.onSuccess { items ->
+                    recommendationItems = items
+                    recommendationsLoaded = true
+                }.onFailure {
+                    recommendationsLoaded = false
+                }
                 recommendationContainer?.let { container ->
                     container.removeAllViews()
-                    if (recommendationItems.isEmpty()) {
-                        container.addView(label("Rekomendasi belum tersedia. Gunakan kolom pencarian untuk menemukan lagu.", 12, KoroTheme.textSecondary, false).apply {
-                            setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
-                            setBackgroundDrawable(rounded(KoroTheme.surface, 14))
-                        })
-                    } else renderRecommendations(container)
+                    result.onSuccess {
+                        if (recommendationItems.isEmpty()) {
+                            showRecommendationMessage(
+                                container,
+                                "Belum ada rekomendasi yang dapat ditampilkan. Periksa koneksi internet lalu coba lagi."
+                            )
+                        } else {
+                            renderRecommendations(container)
+                        }
+                    }.onFailure { error ->
+                        val detail = error.message?.takeIf { it.isNotBlank() }
+                        showRecommendationMessage(
+                            container,
+                            if (detail == null) "Gagal memuat rekomendasi. Periksa koneksi internet lalu coba lagi."
+                            else "Gagal memuat rekomendasi: $detail"
+                        )
+                    }
                     applyDeveloperTextSelection(container, isCopyTextEnabled())
                     recommendationScroll?.post { restoreRecommendationPosition() }
                 }
             }
         }
+    }
+
+    private fun showRecommendationMessage(container: LinearLayout, message: String) {
+        container.addView(label(message, 12, KoroTheme.textSecondary, false).apply {
+            setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(8))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 14))
+        })
+        container.addView(actionButton("↻  Coba Lagi") {
+            loadRecommendations(retry = true)
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ui.touchHeight(44)
+        ).apply {
+            topMargin = ui.dp(6)
+        })
     }
 
     private fun renderRecommendations(container: LinearLayout) {
