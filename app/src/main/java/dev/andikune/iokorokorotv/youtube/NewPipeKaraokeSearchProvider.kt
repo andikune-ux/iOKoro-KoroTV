@@ -67,11 +67,11 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 }
                 httpClient.newCall(builder.build()).execute().use { response ->
                     return Response(
-                        response.code,
-                        response.message,
-                        response.headers.toMultimap(),
-                        response.body?.string().orEmpty(),
-                        response.request.url.toString()
+                        response.code(),
+                        response.message(),
+                        response.headers().toMultimap(),
+                        response.body()?.string().orEmpty(),
+                        response.request().url().toString()
                     )
                 }
             }
