@@ -421,7 +421,7 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
+            setPadding(ui.gap(14), ui.gap(8), ui.gap(14), ui.gap(8))
             setBackgroundColor(KoroTheme.header)
         }
         val brand = label("iOKORO", 17, KoroTheme.textPrimary, true).apply {
@@ -495,7 +495,7 @@ class MainActivity : Activity() {
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-            setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(24))
+            setPadding(ui.gap(14), ui.gap(14), ui.gap(14), ui.gap(24))
         }
         scroll.addView(content, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
@@ -531,7 +531,7 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(34), ui.dp(28), ui.dp(34), ui.dp(28))
+            setPadding(ui.gap(34), ui.gap(28), ui.gap(34), ui.gap(28))
             setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(91, 54, 174), Color.rgb(27, 116, 166))).apply { cornerRadius = ui.dp(26).toFloat() })
         }
         hero.addView(label("iOKORO • KARAOKE ENTERTAINMENT", 12, Color.rgb(224, 210, 255), true))
@@ -639,7 +639,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(48))
         panel.addView(results, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        params.bottomMargin = ui.dp(14)
+        params.bottomMargin = ui.gap(14)
         content.addView(panel, params)
     }
 
@@ -806,7 +806,7 @@ class MainActivity : Activity() {
         keepFocusedChildVisible(actionsScroll, actions)
         card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, 0, 0, ui.dp(12))
+        lp.setMargins(0, 0, 0, ui.gap(12))
         parent.addView(card, lp)
     }
 
@@ -1051,7 +1051,7 @@ class MainActivity : Activity() {
             }
         }
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, 0, 0, ui.dp(10))
+        lp.setMargins(0, 0, 0, ui.gap(10))
         content.addView(card, lp)
     }
 
