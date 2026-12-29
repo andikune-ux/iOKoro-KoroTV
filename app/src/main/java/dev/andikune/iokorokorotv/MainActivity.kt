@@ -400,8 +400,7 @@ class MainActivity : Activity() {
         val queueButton = popupActionButton("Tambahkan ke Antrian", true) {
             dialog.dismiss()
             val added = database.addToQueue(item.videoId, item.title, item.channelName)
-            playerPanel.setUpcomingQueue(database.getQueue())
-            if (activeSection == 1) showQueue()
+            refreshQueueUi()
             toast(if (added) "Ditambahkan ke antrian" else "Video sudah ada di antrian")
         }.apply {
             isFocusableInTouchMode = true
@@ -415,8 +414,11 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
             contentDescription = "Putar Sekarang"
         }
-        panel.addView(playButton, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(if (ui.isCompactPhone) 44 else 50).also { })
-        (playButton.layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(9)
+        val playButtonParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            ui.touchHeight(if (ui.isCompactPhone) 44 else 50)
+        ).apply { topMargin = ui.dp(9) }
+        panel.addView(playButton, playButtonParams)
         dialog.setContentView(panel)
         dialog.setOnShowListener {
             dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -427,17 +429,16 @@ class MainActivity : Activity() {
             queueButton.requestFocus()
         }
         dialog.show()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(460)),
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        queueButton.requestFocus()
+    }
+
+    private fun refreshQueueUi() {
+        playerPanel.setUpcomingQueue(database.getQueue())
+        if (activeSection == 1) showQueue()
     }
 
     private fun playNow(item: KaraokeSearchResult) {
         database.removeFromQueueByVideoId(item.videoId)
-        playerPanel.setUpcomingQueue(database.getQueue())
+        refreshQueueUi()
         activeQueue = emptyList()
         activeQueueIndex = -1
         resolveAndPlay(item)
@@ -985,7 +986,7 @@ class MainActivity : Activity() {
         if (index !in items.indices) return
         val item = items[index]
         database.removeFromQueueByVideoId(item.videoId)
-        playerPanel.setUpcomingQueue(database.getQueue())
+        refreshQueueUi()
         activeQueue = items
         activeQueueIndex = index
         resolveAndPlay(
@@ -1001,12 +1002,12 @@ class MainActivity : Activity() {
         if (nextItem == null) {
             activeQueue = emptyList()
             activeQueueIndex = -1
-            playerPanel.setUpcomingQueue(emptyList())
+            refreshQueueUi()
             return
         }
         val currentQueue = database.getQueue()
         database.removeFromQueueByVideoId(nextItem.videoId)
-        playerPanel.setUpcomingQueue(database.getQueue())
+        refreshQueueUi()
         activeQueue = currentQueue
         activeQueueIndex = 0
         resolveAndPlay(
@@ -1252,7 +1253,7 @@ class MainActivity : Activity() {
         details.setOnClickListener {
             val result = KaraokeSearchResult(item.videoId, item.title, item.channel, null, null,
                 dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title))
-            if (removable) showVideoActionDialog(result) else showVideoActionDialog(result)
+            showVideoActionDialog(result)
         }
         if (ui.isCompactPhone) {
             card.addView(details, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
