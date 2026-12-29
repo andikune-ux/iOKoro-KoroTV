@@ -686,20 +686,20 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
-            setBackgroundDrawable(rounded(Color.rgb(239, 235, 255), 22))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 22))
         }
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        heading.addView(label("★  Cocok Buat Kamu", if (ui.isCompactPhone) 13 else 18, Color.rgb(34, 29, 76), true),
+        heading.addView(label("★  Cocok Buat Kamu", if (ui.isCompactPhone) 13 else 18, KoroTheme.textPrimary, true),
             LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(label("LAGU PILIHAN  ›", 9, Color.rgb(93, 65, 174), true))
+        heading.addView(label("LAGU PILIHAN  ›", 9, KoroTheme.textSecondary, true))
         card.addView(heading, LinearLayout.LayoutParams(-1, ui.dp(38)))
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         recommendationContainer = container
         if (recommendationItems.isEmpty()) {
-            container.addView(label("Memuat rekomendasi karaoke…", 12, Color.rgb(88, 82, 125), false).apply {
+            container.addView(label("Memuat rekomendasi karaoke…", 12, KoroTheme.textSecondary, false).apply {
                 setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
             })
         } else {
@@ -742,14 +742,14 @@ class MainActivity : Activity() {
                 isClickable = true
                 contentDescription = "Putar rekomendasi ${item.title}"
                 setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7))
-                setBackgroundDrawable(focusBackground(Color.rgb(229, 224, 250), 14))
+                setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
                 setOnClickListener { resolveAndPlay(item) }
             }
             KoroMotion.bindFocus(row, ui.focusScale, ui.focusDurationMs)
             KoroMotion.animateIn(row, recommendationItems.indexOf(item) * 42L, ui.px(8).toFloat(), ui.entranceDurationMs)
             val thumbnail = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundDrawable(rounded(Color.rgb(205, 195, 242), 11))
+                setBackgroundDrawable(rounded(KoroTheme.surfaceRaised, 11))
                 contentDescription = "Thumbnail ${item.title}"
             }
             row.addView(thumbnail, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 54 else 104), ui.dp(if (ui.isCompactPhone) 34 else 60)))
@@ -759,8 +759,8 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(ui.dp(10), 0, ui.dp(4), 0)
             }
-            details.addView(label(item.title, if (ui.isCompactPhone) 9 else 13, Color.rgb(29, 27, 67), true).apply { maxLines = 2 })
-            details.addView(label(item.channelName.ifBlank { "Karaoke" }, 10, Color.rgb(88, 82, 125), false).apply {
+            details.addView(label(item.title, if (ui.isCompactPhone) 9 else 13, KoroTheme.textPrimary, true).apply { maxLines = 2 })
+            details.addView(label(item.channelName.ifBlank { "Karaoke" }, 10, KoroTheme.textSecondary, false).apply {
                 maxLines = 1
                 setPadding(0, ui.dp(3), 0, 0)
             })
