@@ -105,13 +105,13 @@ class KaraokeCelebrationDialog(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(context, 30), dp(context, 16), dp(context, 30), dp(context, 16))
-            background = GradientDrawable(
+            setBackgroundDrawable(GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(51, 42, 91), Color.rgb(32, 48, 79))
             ).apply {
                 cornerRadius = dp(context, 24).toFloat()
                 setStroke(dp(context, 1), Color.rgb(125, 111, 194))
-            }
+            ))
         }
         scorePanel.addView(TextView(context).apply {
             text = "SKOR PENAMPILAN"
@@ -155,11 +155,11 @@ class KaraokeCelebrationDialog(
             isFocusableInTouchMode = true
             isClickable = true
             setPadding(dp(context, 8), 0, dp(context, 8), 0)
-            background = GradientDrawable().apply {
+            setBackgroundDrawable(GradientDrawable().apply {
                 setColor(Color.rgb(57, 64, 88))
                 cornerRadius = dp(context, 14).toFloat()
                 setStroke(dp(context, 1), Color.rgb(113, 124, 158))
-            }
+            })
             setOnClickListener {
                 dismiss()
                 onRestart()
