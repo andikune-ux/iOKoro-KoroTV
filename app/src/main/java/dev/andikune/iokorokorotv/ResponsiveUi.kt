@@ -49,13 +49,11 @@ class ResponsiveUi(activity: Activity) {
     fun px(valueDp: Int): Int = (valueDp * density).roundToInt().coerceAtLeast(1)
 
     /** 16:9 player viewport width is 42% of the compact dock width. */
-    val compactPlayerVideoHeight: Int = if (isCompactPhone) {
-        ceil((widthDp - dp(8) * 2).coerceAtLeast(1) * 0.42f * 9f / 16f).toInt().coerceAtLeast(56)
-    } else 0
+    val compactPlayerVideoHeight: Int = if (isCompactPhone) calculateCompactPlayerVideoHeight(widthDp) else 0
 
     /** Reserves enough height for both the video viewport and its control row. */
     val compactPlayerDockHeight: Int = if (isCompactPhone) {
-        max(88, compactPlayerVideoHeight + dp(8)).coerceAtMost(132)
+        calculateCompactPlayerDockHeight(compactPlayerVideoHeight, dp(8))
     } else 0
 
     val playerWeight: Float = if (isTelevision) 0.90f else 0.92f
@@ -65,6 +63,12 @@ class ResponsiveUi(activity: Activity) {
     val entranceDurationMs: Long = if (isTelevision) 300L else 240L
 
     companion object {
+        internal fun calculateCompactPlayerVideoHeight(widthDp: Int): Int =
+            ceil((widthDp - 16).coerceAtLeast(1) * 0.42f * 9f / 16f).toInt().coerceAtLeast(56)
+
+        internal fun calculateCompactPlayerDockHeight(videoHeightDp: Int, verticalInsetDp: Int = 8): Int =
+            max(88, videoHeightDp + verticalInsetDp).coerceAtMost(132)
+
         internal fun calculateScale(widthDp: Int, heightDp: Int, isTelevision: Boolean): Float {
             val safeWidth = widthDp.coerceAtLeast(1)
             val safeHeight = heightDp.coerceAtLeast(1)
