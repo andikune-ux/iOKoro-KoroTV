@@ -107,7 +107,13 @@ class PersistentPlayerPanel(
             if (ui.isCompactPhone) setPadding(ui.gap(7), 0, ui.gap(3), 0)
         }
 
-        if (!ui.isCompactPhone) detailsPanel.addView(TextView(context).apply {\n            text = "PEMUTAR iOKORO"\n            textSize = ui.sp(12f)\n            setTextColor(KoroTheme.accent)\n            typeface = Typeface.DEFAULT_BOLD\n            maxLines = 1\n        }, LayoutParams(-1, ui.dp(28)))
+        if (!ui.isCompactPhone) detailsPanel.addView(TextView(context).apply {
+            text = "PEMUTAR iOKORO"
+            textSize = ui.sp(12f)
+            setTextColor(KoroTheme.accent)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+        }, LayoutParams(-1, ui.dp(28)))
 
         titleLabel.text = "Belum ada lagu diputar"
         titleLabel.textSize = ui.sp(if (ui.isCompactPhone) 10f else 16f)
