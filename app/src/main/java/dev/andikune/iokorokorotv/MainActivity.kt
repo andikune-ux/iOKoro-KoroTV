@@ -477,18 +477,14 @@ class MainActivity : Activity() {
         })
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         body = LinearLayout(this).apply {
-            orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             isFocusable = false
         }
         playerPanel = PersistentPlayerPanel(this, ui)
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
-        if (ui.isCompactPhone) {
-            body.addView(playerPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.compactPlayerDockHeight))
-        } else {
-            body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
-        }
+        body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -499,14 +495,10 @@ class MainActivity : Activity() {
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-            setPadding(ui.gap(14), ui.gap(14), ui.gap(14), ui.gap(24))
+            setPadding(if (ui.isCompactPhone) ui.gap(7) else ui.gap(14), if (ui.isCompactPhone) ui.gap(7) else ui.gap(14), if (ui.isCompactPhone) ui.gap(7) else ui.gap(14), if (ui.isCompactPhone) ui.gap(12) else ui.gap(24))
         }
         scroll.addView(content, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
-        if (ui.isCompactPhone) {
-            body.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        } else {
-            body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
-        }
+        body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
         root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showHome()
@@ -543,8 +535,8 @@ class MainActivity : Activity() {
             setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(91, 54, 174), Color.rgb(27, 116, 166))).apply { cornerRadius = ui.dp(26).toFloat() })
         }
         hero.addView(label("iOKORO • KARAOKE ENTERTAINMENT", 12, Color.rgb(224, 210, 255), true))
-        hero.addView(label("Waktunya bernyanyi.", 30, Color.WHITE, true))
-        hero.addView(label("Temukan lagu favorit, susun antrean, lalu nikmati karaoke di layar besar.", 16, KoroTheme.textPrimary, false))
+        hero.addView(label("Waktunya bernyanyi.", if (ui.isCompactPhone) 17 else 30, Color.WHITE, true))
+        hero.addView(label("Temukan lagu favorit dan nikmati karaoke.", if (ui.isCompactPhone) 10 else 16, KoroTheme.textPrimary, false))
         hero.addView(label("KARAOKE  •  INSTRUMENTAL  •  MINUS ONE", 12, Color.WHITE, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(10)) })
         val heroActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         heroActions.addView(actionButton("⌕  Cari lagu") { focusSearchField() }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
@@ -591,7 +583,7 @@ class MainActivity : Activity() {
             setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
             setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
-        panel.addView(label("Cari lagu langsung", 17, KoroTheme.textPrimary, true))
+        panel.addView(label("Cari lagu", if (ui.isCompactPhone) 13 else 17, KoroTheme.textPrimary, true))
         panel.addView(label("Judul lagu atau penyanyi • karaoke, instrumental, minus one", 12, KoroTheme.textSecondary, false).apply {
             setPadding(0, ui.dp(3), 0, ui.dp(10))
         })
@@ -609,7 +601,7 @@ class MainActivity : Activity() {
             setBackgroundDrawable(rounded(KoroTheme.background, 14))
         }
         activeSearchInput = input
-        panel.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(54))
+        panel.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 38 else 54))
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val performSearch: () -> Unit = {
             val query = input.text?.toString().orEmpty().trim()
@@ -708,20 +700,20 @@ class MainActivity : Activity() {
                 setBackgroundDrawable(rounded(KoroTheme.surfaceRaised, 9))
                 contentDescription = "Thumbnail ${item.title}"
             }
-            row.addView(thumbnail, LinearLayout.LayoutParams(ui.dp(104), ui.dp(60)))
+            row.addView(thumbnail, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 54 else 104), ui.dp(if (ui.isCompactPhone) 34 else 60)))
             loadThumbnail(item.thumbnailUrl, thumbnail)
             val details = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(ui.dp(10), 0, ui.dp(4), 0)
             }
-            details.addView(label(item.title, 12, KoroTheme.textPrimary, true).apply { maxLines = 2 })
+            details.addView(label(item.title, if (ui.isCompactPhone) 9 else 12, KoroTheme.textPrimary, true).apply { maxLines = 2 })
             details.addView(label(item.channelName.ifBlank { "Karaoke" }, 10, KoroTheme.textSecondary, false).apply {
                 maxLines = 1
                 setPadding(0, ui.dp(3), 0, 0)
             })
             row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(76))
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 46 else 76))
             lp.bottomMargin = ui.dp(5)
             container.addView(row, lp)
         }
@@ -766,7 +758,7 @@ class MainActivity : Activity() {
     private fun addSearchResult(parent: LinearLayout, item: KaraokeSearchResult) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(16))
+            setPadding(ui.dp(if (ui.isCompactPhone) 7 else 18), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 18), ui.dp(if (ui.isCompactPhone) 7 else 16))
             setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 18))
             isFocusable = true
             isFocusableInTouchMode = true
@@ -774,7 +766,7 @@ class MainActivity : Activity() {
             contentDescription = "Putar ${item.title}"
             setOnClickListener { resolveAndPlay(item) }
         }
-        card.addView(label(item.title, 17, KoroTheme.textPrimary, true).apply { maxLines = 2 })
+        card.addView(label(item.title, if (ui.isCompactPhone) 11 else 17, KoroTheme.textPrimary, true).apply { maxLines = 2 })
         val matchLabel = TextView(this).apply {
             text = item.matchType.name.replace('_', ' ')
             textSize = ui.sp(10f)
@@ -785,11 +777,11 @@ class MainActivity : Activity() {
         card.addView(matchLabel, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(7) })
         card.addView(label(item.channelName, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(10)) })
         val actions = LinearLayout(this).apply {
-            orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val playAction = actionButton("PUTAR") { resolveAndPlay(item) }
-        val queueAction = actionButton("ANTRIKAN") {
+        val queueAction = actionButton(if (ui.isCompactPhone) "ANTRI" else "ANTRIKAN") {
             database.addToQueue(item.videoId, item.title, item.channelName)
             toast("Ditambahkan ke antrian")
         }
@@ -805,24 +797,21 @@ class MainActivity : Activity() {
                 toast("Disimpan ke favorit")
             }
         }
-        if (ui.isCompactPhone) {
-            val primaryActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            primaryActions.addView(playAction, LinearLayout.LayoutParams(0, ui.touchHeight(44), 1f))
-            primaryActions.addView(queueAction, LinearLayout.LayoutParams(0, ui.touchHeight(44), 1f).apply { leftMargin = ui.gap(7) })
-            actions.addView(primaryActions, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            actions.addView(favoriteButton, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                ui.touchHeight(44)
-            ).apply { topMargin = ui.gap(6) })
-        } else {
-            playAction.minWidth = ui.dp(96)
-            queueAction.minWidth = ui.dp(112)
-            favoriteButton.minWidth = ui.dp(112)
-            actions.addView(playAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
-            actions.addView(queueAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.gap(6) })
-            actions.addView(favoriteButton, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.gap(6) })
+        val actionsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        card.addView(actions, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val buttonHeight = ui.touchHeight(if (ui.isCompactPhone) 38 else 48)
+        listOf(playAction, queueAction, favoriteButton).forEachIndexed { index, button ->
+            button.textSize = ui.sp(if (ui.isCompactPhone) 9f else 14f)
+            button.minWidth = ui.dp(if (ui.isCompactPhone) 58 else 96)
+            actions.addView(button, LinearLayout.LayoutParams(-2, buttonHeight).apply {
+                if (index > 0) leftMargin = ui.gap(if (ui.isCompactPhone) 4 else 6)
+            })
+        }
+        actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
+        keepFocusedChildVisible(actionsScroll, actions)
+        card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, buttonHeight + ui.gap(4))
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.gap(12))
         parent.addView(card, lp)
