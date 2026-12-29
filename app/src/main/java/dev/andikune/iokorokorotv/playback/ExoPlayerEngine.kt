@@ -11,6 +11,8 @@ import com.google.android.exoplayer2.PlaybackException
 import com.google.android.exoplayer2.upstream.DefaultDataSource
 import com.google.android.exoplayer2.upstream.DefaultHttpDataSource
 import com.google.android.exoplayer2.source.DefaultMediaSourceFactory
+import com.google.android.exoplayer2.source.MergingMediaSource
+import com.google.android.exoplayer2.source.ProgressiveMediaSource
 
 /** ExoPlayer 2.19.1 engine. Loaded only on API 16 and newer. */
 class ExoPlayerEngine(context: Context) : PlaybackEngine {
@@ -47,8 +49,17 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
         player.setVideoSurfaceView(surface)
     }
 
-    override fun playUrl(url: String) {
-        player.setMediaItem(MediaItem.fromUri(url))
+    override fun playUrl(url: String) = playUrls(url, null)
+
+    override fun playUrls(videoUrl: String, audioUrl: String?) {
+        if (audioUrl.isNullOrBlank()) {
+            player.setMediaItem(MediaItem.fromUri(videoUrl))
+        } else {
+            val factory = ProgressiveMediaSource.Factory(mediaDataSourceFactory)
+            val videoSource = factory.createMediaSource(MediaItem.fromUri(videoUrl))
+            val audioSource = factory.createMediaSource(MediaItem.fromUri(audioUrl))
+            player.setMediaSource(MergingMediaSource(videoSource, audioSource))
+        }
         player.prepare()
         player.playWhenReady = true
     }
