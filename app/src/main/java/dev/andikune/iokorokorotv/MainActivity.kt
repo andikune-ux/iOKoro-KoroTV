@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     private lateinit var settingsIcon: KoroGearIconView
     private var activeSection = 0
     private var searchGeneration = 0
+    private var playbackRequestGeneration = 0
     private var activeSearchInput: EditText? = null
     @Volatile private var activityDestroyed = false
     private var downloadReceiverRegistered = false
@@ -810,10 +811,11 @@ class MainActivity : Activity() {
     }
 
     private fun resolveAndPlay(item: KaraokeSearchResult, queueItems: List<QueueItem>? = null, queueIndex: Int = -1) {
-        toast("Menyiapkan stream…")
+        val requestId = ++playbackRequestGeneration
+        playerPanel.showLoading(item.title, item.channelName.ifBlank { "Karaoke" })
         karaokeProvider.resolve(item.videoId) { resolved ->
             runOnUiThread {
-                if (activityDestroyed || isFinishing) return@runOnUiThread
+                if (activityDestroyed || isFinishing || requestId != playbackRequestGeneration) return@runOnUiThread
                 resolved.onSuccess { stream ->
                     if (!queueItems.isNullOrEmpty() && queueIndex >= 0) {
                         activeQueue = queueItems
@@ -822,11 +824,46 @@ class MainActivity : Activity() {
                         activeQueue = emptyList()
                         activeQueueIndex = -1
                     }
-                    playerPanel.play(stream.streamUrl, stream.title, stream.channelName)
                     database.recordPlayback(item.videoId, stream.title, stream.channelName)
-                }.onFailure { if (!isFinishing) toast(it.message ?: "Stream tidak dapat diputar.") }
+                    playResolvedStream(item, stream, requestId, 0)
+                }.onFailure { error ->
+                    playerPanel.showError(error.message ?: "Alamat stream video tidak dapat diperoleh.")
+                }
             }
         }
+    }
+
+    private fun playResolvedStream(
+        item: KaraokeSearchResult,
+        stream: dev.andikune.iokorokorotv.youtube.ResolvedKaraokeStream,
+        requestId: Int,
+        retryAttempt: Int
+    ) {
+        val retryHandler: ((String) -> Unit)? = if (retryAttempt == 0) {
+            { playbackError ->
+                if (!activityDestroyed && !isFinishing && requestId == playbackRequestGeneration) {
+                    playerPanel.showLoading(
+                        item.title,
+                        item.channelName.ifBlank { "Karaoke" },
+                        "STREAM BERMASALAH • MEMPERBARUI ALAMAT…"
+                    )
+                    karaokeProvider.resolve(item.videoId) { refreshed ->
+                        runOnUiThread {
+                            if (activityDestroyed || isFinishing || requestId != playbackRequestGeneration) return@runOnUiThread
+                            refreshed.onSuccess { freshStream ->
+                                playResolvedStream(item, freshStream, requestId, 1)
+                            }.onFailure { error ->
+                                playerPanel.showError(
+                                    "Stream gagal diperbarui: \${error.message ?: playbackError}"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else null
+
+        playerPanel.play(stream.streamUrl, stream.title, stream.channelName, retryHandler)
     }
 
     private fun playQueueItem(items: List<QueueItem>, index: Int) {
@@ -1164,6 +1201,7 @@ class MainActivity : Activity() {
         }
         downloadDialog?.dismiss()
         searchGeneration++
+        playbackRequestGeneration++
         karaokeProvider.shutdown()
         recommendationProvider.shutdown()
         thumbnailExecutor.shutdownNow()
