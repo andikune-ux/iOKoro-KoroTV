@@ -39,7 +39,7 @@ class PersistentPlayerPanel(
     private var playbackErrorHandler: ((String) -> Unit)? = null
     private val upcomingQueuePanel = LinearLayout(context).apply {
         orientation = VERTICAL
-        setPadding(ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(10), ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(10))
+        setPadding(ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(6), ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(6))
         setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
             setColor(KoroTheme.surface)
             cornerRadius = ui.dp(16).toFloat()
@@ -68,6 +68,7 @@ class PersistentPlayerPanel(
     private val ticker = object : Runnable {
         override fun run() {
             if (released) return
+            keepScreenOn = playback.isPlaying()
             if (playback.isPlaying()) {
                 statusLabel.text = "SEDANG DIPUTAR  •  " + formatTime(playback.positionMs()) +
                     " / " + formatTime(playback.durationMs())
@@ -168,20 +169,12 @@ class PersistentPlayerPanel(
             }
         }
 
-        if (!ui.isCompactPhone) detailsPanel.addView(TextView(context).apply {
-            text = "PEMUTAR iOKORO"
-            textSize = ui.sp(12f)
-            setTextColor(KoroTheme.accent)
-            typeface = Typeface.DEFAULT_BOLD
-            maxLines = 1
-        }, LayoutParams(-1, ui.dp(28)))
-
         titleLabel.text = "Belum ada lagu diputar"
         titleLabel.textSize = ui.sp(if (ui.isCompactPhone) 10f else 16f)
         titleLabel.maxLines = if (ui.isCompactPhone) 1 else 2
         titleLabel.setTextColor(KoroTheme.textPrimary)
         titleLabel.typeface = Typeface.DEFAULT_BOLD
-        titleLabel.setPadding(0, if (ui.isCompactPhone) 0 else ui.gap(12), 0, if (ui.isCompactPhone) 0 else ui.gap(4))
+        titleLabel.setPadding(0, if (ui.isCompactPhone) 0 else ui.gap(4), 0, ui.gap(2))
         detailsPanel.addView(titleLabel, LayoutParams(-1, -2))
 
         channelLabel.text = "Player akan tetap berada di sini"
@@ -195,7 +188,7 @@ class PersistentPlayerPanel(
         statusLabel.textSize = ui.sp(10f)
         statusLabel.setTextColor(KoroTheme.accent)
         statusLabel.typeface = Typeface.DEFAULT_BOLD
-        statusLabel.setPadding(0, ui.gap(12), 0, ui.gap(4))
+        statusLabel.setPadding(0, ui.gap(3), 0, ui.gap(1))
         detailsPanel.addView(statusLabel, LayoutParams(-1, -2))
 
         val controls = LinearLayout(context).apply {
@@ -233,7 +226,7 @@ class PersistentPlayerPanel(
             ui.dp(if (ui.isCompactPhone) 116 else 190)
         ).apply { topMargin = ui.dp(5) })
         addView(upcomingQueuePanel, LayoutParams(-1, -2).apply {
-            topMargin = ui.dp(8)
+            topMargin = ui.dp(5)
         })
         setUpcomingQueue(emptyList())
 
@@ -271,7 +264,7 @@ class PersistentPlayerPanel(
             isFocusableInTouchMode = true
             isClickable = true
             minWidth = ui.dp(42)
-            minHeight = if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(44)
+            minHeight = if (ui.isCompactPhone) ui.dp(34).coerceAtLeast(32) else ui.dp(38)
             textSize = ui.sp(12f)
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
