@@ -39,7 +39,7 @@ class PersistentPlayerPanel(
     private var playbackErrorHandler: ((String) -> Unit)? = null
     private val upcomingQueuePanel = LinearLayout(context).apply {
         orientation = VERTICAL
-        setPadding(ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(6), ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(6))
+        setPadding(ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(4), ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(4))
         setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
             setColor(KoroTheme.surface)
             cornerRadius = ui.dp(16).toFloat()
@@ -68,7 +68,6 @@ class PersistentPlayerPanel(
     private val ticker = object : Runnable {
         override fun run() {
             if (released) return
-            keepScreenOn = playback.isPlaying()
             if (playback.isPlaying()) {
                 statusLabel.text = "SEDANG DIPUTAR  •  " + formatTime(playback.positionMs()) +
                     " / " + formatTime(playback.durationMs())
@@ -105,7 +104,7 @@ class PersistentPlayerPanel(
     init {
         orientation = VERTICAL
         gravity = Gravity.TOP
-        if (ui.isCompactPhone) setPadding(ui.gap(2), ui.gap(2), ui.gap(2), ui.gap(2)) else setPadding(ui.gap(12), ui.gap(14), ui.gap(12), ui.gap(12))
+        if (ui.isCompactPhone) setPadding(ui.gap(2), ui.gap(1), ui.gap(2), ui.gap(1)) else setPadding(ui.gap(8), ui.gap(8), ui.gap(8), ui.gap(6))
         setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             intArrayOf(KoroTheme.header, KoroTheme.surface)
@@ -174,7 +173,7 @@ class PersistentPlayerPanel(
         titleLabel.maxLines = if (ui.isCompactPhone) 1 else 2
         titleLabel.setTextColor(KoroTheme.textPrimary)
         titleLabel.typeface = Typeface.DEFAULT_BOLD
-        titleLabel.setPadding(0, if (ui.isCompactPhone) 0 else ui.gap(4), 0, ui.gap(2))
+        titleLabel.setPadding(0, if (ui.isCompactPhone) 0 else ui.gap(2), 0, 0)
         detailsPanel.addView(titleLabel, LayoutParams(-1, -2))
 
         channelLabel.text = "Player akan tetap berada di sini"
@@ -188,7 +187,7 @@ class PersistentPlayerPanel(
         statusLabel.textSize = ui.sp(10f)
         statusLabel.setTextColor(KoroTheme.accent)
         statusLabel.typeface = Typeface.DEFAULT_BOLD
-        statusLabel.setPadding(0, ui.gap(3), 0, ui.gap(1))
+        statusLabel.setPadding(0, ui.gap(1), 0, 0)
         detailsPanel.addView(statusLabel, LayoutParams(-1, -2))
 
         val controls = LinearLayout(context).apply {
@@ -196,16 +195,17 @@ class PersistentPlayerPanel(
             gravity = Gravity.CENTER
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(46), 1f))
+        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, if (ui.isCompactPhone) ui.dp(30).coerceAtLeast(30) else ui.dp(38), 1f))
         playButton = makeButton(if (ui.isCompactPhone) "▶" else "▶  PUTAR") {
             if (playback.isPlaying()) playback.pause() else playback.resume()
+            keepScreenOn = playback.isPlaying()
             updatePlayButton()
         }
-        controls.addView(playButton, LayoutParams(0, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(46), 1.5f).apply {
+        controls.addView(playButton, LayoutParams(0, if (ui.isCompactPhone) ui.dp(30).coerceAtLeast(30) else ui.dp(38), 1.5f).apply {
             leftMargin = ui.gap(5); rightMargin = ui.gap(5)
         })
-        controls.addView(makeButton(if (ui.isCompactPhone) "›" else "⏭") { onNext?.invoke() }, LayoutParams(0, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(46), 1f))
-        detailsPanel.addView(controls, LayoutParams(-1, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(50)))
+        controls.addView(makeButton(if (ui.isCompactPhone) "›" else "⏭") { onNext?.invoke() }, LayoutParams(0, if (ui.isCompactPhone) ui.dp(30).coerceAtLeast(30) else ui.dp(38), 1f))
+        detailsPanel.addView(controls, LayoutParams(-1, if (ui.isCompactPhone) ui.dp(30).coerceAtLeast(30) else ui.dp(40)))
         if (ui.isCompactPhone) {
             // Keep the video at the left; put title and controls over its lower edge.
             videoFrame.addView(detailsPanel, FrameLayout.LayoutParams(
@@ -224,9 +224,9 @@ class PersistentPlayerPanel(
         upcomingQueuePanel.addView(upcomingQueueScroll, LayoutParams(
             LayoutParams.MATCH_PARENT,
             ui.dp(if (ui.isCompactPhone) 116 else 190)
-        ).apply { topMargin = ui.dp(5) })
+        ).apply { topMargin = ui.dp(3) })
         addView(upcomingQueuePanel, LayoutParams(-1, -2).apply {
-            topMargin = ui.dp(5)
+            topMargin = ui.dp(3)
         })
         setUpcomingQueue(emptyList())
 
@@ -243,6 +243,7 @@ class PersistentPlayerPanel(
         playback.setOnErrorListener { message ->
             post {
                 if (!released) {
+                    keepScreenOn = false
                     val retry = playbackErrorHandler
                     playbackErrorHandler = null
                     if (retry != null) retry(message) else showError(message)
@@ -250,7 +251,12 @@ class PersistentPlayerPanel(
             }
         }
         playback.setOnCompletionListener {
-            post { if (!released) onNext?.invoke() }
+            post {
+                if (!released) {
+                    keepScreenOn = false
+                    onNext?.invoke()
+                }
+            }
         }
         KoroMotion.animateIn(this, 90L, ui.px(12).toFloat(), ui.entranceDurationMs)
         handler.post(ticker)
@@ -264,8 +270,9 @@ class PersistentPlayerPanel(
             isFocusableInTouchMode = true
             isClickable = true
             minWidth = ui.dp(42)
-            minHeight = if (ui.isCompactPhone) ui.dp(34).coerceAtLeast(32) else ui.dp(38)
-            textSize = ui.sp(12f)
+            minHeight = if (ui.isCompactPhone) ui.dp(30).coerceAtLeast(30) else ui.dp(34)
+            textSize = ui.sp(if (ui.isCompactPhone) 11f else 12f)
+            setPadding(ui.dp(4), 0, ui.dp(4), 0)
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply {
@@ -300,7 +307,7 @@ class PersistentPlayerPanel(
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
-                setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
+                setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4))
                 setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
                     setColor(if (index == 0) KoroTheme.surfaceRaised else Color.TRANSPARENT)
                     cornerRadius = ui.dp(10).toFloat()
@@ -337,12 +344,13 @@ class PersistentPlayerPanel(
             }, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
             row.addView(details, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             upcomingQueueItems.addView(row, LayoutParams(-1, LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = ui.dp(3)
+                bottomMargin = ui.dp(2)
             })
         }
     }
 
     fun showLoading(title: String, channel: String, message: String = "MENGAMBIL STREAM VIDEO…") {
+        keepScreenOn = true
         titleLabel.text = title
         channelLabel.text = channel
         statusLabel.text = message
@@ -353,6 +361,7 @@ class PersistentPlayerPanel(
     }
 
     fun showError(message: String) {
+        keepScreenOn = false
         playbackErrorHandler = null
         statusLabel.text = "VIDEO GAGAL DIPUTAR"
         welcomeView.visibility = View.GONE
@@ -386,6 +395,7 @@ class PersistentPlayerPanel(
     fun isPlaying(): Boolean = playback.isPlaying()
 
     private fun updatePlayButton() {
+        keepScreenOn = playback.isPlaying()
         playButton.text = if (ui.isCompactPhone) { if (playback.isPlaying()) "Ⅱ" else "▶" } else if (playback.isPlaying()) "Ⅱ  JEDA" else "▶  PUTAR"
     }
 
