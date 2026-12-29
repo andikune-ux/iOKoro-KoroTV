@@ -35,9 +35,18 @@ class PersistentPlayerPanel(
     private val handler = Handler(Looper.getMainLooper())
     private var released = false
     private var playbackErrorHandler: ((String) -> Unit)? = null
+    private val upcomingQueuePanel = LinearLayout(context).apply {
+        orientation = VERTICAL
+        setPadding(ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(10), ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(10))
+        setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+            setColor(KoroTheme.surface)
+            cornerRadius = ui.dp(16).toFloat()
+        })
+    }
 
     var onPrevious: (() -> Unit)? = null
     var onNext: (() -> Unit)? = null
+    var onQueueItemSelected: ((QueueItem) -> Unit)? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -194,6 +203,11 @@ class PersistentPlayerPanel(
             addView(detailsPanel, LayoutParams(-1, -2))
         }
 
+        addView(upcomingQueuePanel, LayoutParams(-1, -2).apply {
+            topMargin = ui.dp(8)
+        })
+        setUpcomingQueue(emptyList())
+
         playback.setOnStatusListener { message ->
             post {
                 if (released) return@post
@@ -245,6 +259,65 @@ class PersistentPlayerPanel(
             KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
             setOnClickListener { action() }
         }
+
+    fun setUpcomingQueue(items: List<QueueItem>) {
+        upcomingQueuePanel.removeAllViews()
+        upcomingQueuePanel.addView(TextView(context).apply {
+            text = "ANTRIAN BERIKUTNYA"
+            textSize = ui.sp(if (ui.isCompactPhone) 10f else 12f)
+            setTextColor(KoroTheme.accent)
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        if (items.isEmpty()) {
+            upcomingQueuePanel.addView(TextView(context).apply {
+                text = "Belum ada lagu dalam antrean."
+                textSize = ui.sp(if (ui.isCompactPhone) 10f else 12f)
+                setTextColor(KoroTheme.textSecondary)
+                setPadding(0, ui.dp(6), 0, 0)
+            })
+            return
+        }
+        items.take(3).forEachIndexed { index, item ->
+            val row = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
+                setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (index == 0) KoroTheme.surfaceRaised else Color.TRANSPARENT)
+                    cornerRadius = ui.dp(10).toFloat()
+                })
+                contentDescription = "Putar lagu berikutnya: ${item.title}"
+                setOnClickListener { onQueueItemSelected?.invoke(item) }
+                KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
+            }
+            row.addView(TextView(context).apply {
+                text = (index + 1).toString()
+                textSize = ui.sp(11f)
+                setTextColor(KoroTheme.accent)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+            }, LayoutParams(ui.dp(24), LayoutParams.WRAP_CONTENT))
+            val details = LinearLayout(context).apply { orientation = VERTICAL }
+            details.addView(TextView(context).apply {
+                text = item.title
+                textSize = ui.sp(if (ui.isCompactPhone) 10f else 13f)
+                setTextColor(KoroTheme.textPrimary)
+                typeface = Typeface.DEFAULT_BOLD
+                maxLines = 2
+            })
+            if (!ui.isCompactPhone) details.addView(TextView(context).apply {
+                text = item.channel
+                textSize = ui.sp(10f)
+                setTextColor(KoroTheme.textSecondary)
+                maxLines = 1
+            })
+            row.addView(details, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            upcomingQueuePanel.addView(row, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
+        }
+    }
 
     fun showLoading(title: String, channel: String, message: String = "MENGAMBIL STREAM VIDEO…") {
         titleLabel.text = title
