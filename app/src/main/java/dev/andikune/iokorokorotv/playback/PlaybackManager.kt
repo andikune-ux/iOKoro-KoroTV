@@ -16,6 +16,7 @@ class PlaybackManager(context: Context) {
 
     fun attach(surface: SurfaceView) = engine.attachSurface(surface)
     fun play(url: String) = engine.playUrl(url)
+    fun play(videoUrl: String, audioUrl: String?) = engine.playUrls(videoUrl, audioUrl)
     fun pause() = engine.pause()
     fun resume() = engine.resume()
     fun stop() = engine.stop()
