@@ -2,6 +2,13 @@ package dev.andikune.iokorokorotv.playback
 
 import android.content.Context
 import android.view.SurfaceView
+import android.net.Uri
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import com.google.android.exoplayer2.source.MediaSource
+import com.google.android.exoplayer2.source.dash.DashMediaSource
+import com.google.android.exoplayer2.source.dash.DefaultDashChunkSource
+import com.google.android.exoplayer2.source.dash.manifest.DashManifestParser
 import com.google.android.exoplayer2.ExoPlayer
 import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.SimpleExoPlayer
@@ -50,21 +57,41 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
 
     override fun playUrl(url: String) = playUrls(url, null)
 
-    override fun playUrls(videoUrl: String, audioUrl: String?, videoMimeType: String?, audioMimeType: String?) {
+    override fun playUrls(
+        videoUrl: String,
+        audioUrl: String?,
+        videoMimeType: String?,
+        audioMimeType: String?,
+        videoDashManifest: String?,
+        audioDashManifest: String?
+    ) {
         fun mediaItem(url: String, mimeType: String?): MediaItem {
             val builder = MediaItem.Builder().setUri(url)
             if (!mimeType.isNullOrBlank()) builder.setMimeType(mimeType)
             return builder.build()
         }
-        if (audioUrl.isNullOrBlank()) {
-            player.setMediaSource(DefaultMediaSourceFactory(mediaDataSourceFactory)
-                .createMediaSource(mediaItem(videoUrl, videoMimeType)))
-        } else {
-            val factory = DefaultMediaSourceFactory(mediaDataSourceFactory)
-            val videoSource = factory.createMediaSource(mediaItem(videoUrl, videoMimeType))
-            val audioSource = factory.createMediaSource(mediaItem(audioUrl, audioMimeType))
-            player.setMediaSource(MergingMediaSource(videoSource, audioSource))
+        fun createSource(url: String, mimeType: String?, dashManifest: String?): MediaSource {
+            if (!dashManifest.isNullOrBlank()) {
+                val parsed = DashManifestParser().parse(
+                    Uri.parse(url),
+                    ByteArrayInputStream(dashManifest.toByteArray(Charsets.UTF_8))
+                )
+                val dashFactory = DashMediaSource.Factory(
+                    DefaultDashChunkSource.Factory(mediaDataSourceFactory),
+                    mediaDataSourceFactory
+                )
+                return dashFactory.createMediaSource(parsed, mediaItem(url, "application/dash+xml"))
+            }
+            return DefaultMediaSourceFactory(mediaDataSourceFactory)
+                .createMediaSource(mediaItem(url, mimeType))
         }
+
+        val videoSource = createSource(videoUrl, videoMimeType, videoDashManifest)
+        val audioSource = if (audioUrl.isNullOrBlank()) null else
+            createSource(audioUrl, audioMimeType, audioDashManifest)
+        player.setMediaSource(
+            if (audioSource == null) videoSource else MergingMediaSource(videoSource, audioSource)
+        )
         player.prepare()
         player.playWhenReady = true
     }
