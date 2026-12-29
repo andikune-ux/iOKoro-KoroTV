@@ -186,9 +186,11 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
 
                 // API 16+ supports adaptive HLS/DASH and progressive tracks. Pair audio only
                 // when both tracks use the same delivery protocol to avoid incompatible timelines.
+                // NewPipe keeps video-only formats in a dedicated collection.
+                // They are not part of info.videoStreams.
                 val separateVideo = if (Build.VERSION.SDK_INT >= 16) {
-                    info.videoStreams
-                        .filter { validStream(it.content, it.isUrl, it.deliveryMethod) && it.isVideoOnly() }
+                    info.videoOnlyStreams
+                        .filter { validStream(it.content, it.isUrl, it.deliveryMethod) }
                         .minByOrNull { heightScore(it.height) }
                 } else null
                 val separateAudio = if (separateVideo != null) {
@@ -201,22 +203,41 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 } else null
 
                 val useSeparateTracks = separateVideo != null && separateAudio != null
-                val selectedVideo = (if (useSeparateTracks) separateVideo else muxedStream)
-                    ?: throw IllegalStateException(
-                        if (Build.VERSION.SDK_INT < 16)
-                            "Perangkat Android 14–15 memerlukan stream progressive dengan audio gabungan. Video ini hanya menyediakan format adaptif."
-                        else
-                            "Tidak ditemukan stream HLS, DASH, atau progressive yang kompatibel untuk video ini."
+                val adaptiveManifest = if (Build.VERSION.SDK_INT >= 16) {
+                    when {
+                        info.hlsUrl.startsWith("https://", true) ->
+                            info.hlsUrl to "application/x-mpegURL"
+                        info.dashMpdUrl.startsWith("https://", true) ->
+                            info.dashMpdUrl to "application/dash+xml"
+                        else -> null
+                    }
+                } else null
+
+                val selectedVideo = if (useSeparateTracks) separateVideo else muxedStream
+                when {
+                    selectedVideo != null -> ResolvedKaraokeStream(
+                        streamUrl = selectedVideo.content,
+                        audioStreamUrl = if (useSeparateTracks) separateAudio?.content else null,
+                        videoMimeType = mimeFor(selectedVideo.deliveryMethod),
+                        audioMimeType = if (useSeparateTracks) separateAudio?.let { mimeFor(it.deliveryMethod) } else null,
+                        title = info.name,
+                        channelName = info.uploaderName,
+                        durationSeconds = info.duration.coerceAtLeast(0L)
                     )
-                ResolvedKaraokeStream(
-                    streamUrl = selectedVideo.content,
-                    audioStreamUrl = if (useSeparateTracks) separateAudio?.content else null,
-                    videoMimeType = mimeFor(selectedVideo.deliveryMethod),
-                    audioMimeType = if (useSeparateTracks) separateAudio?.let { mimeFor(it.deliveryMethod) } else null,
-                    title = info.name,
-                    channelName = info.uploaderName,
-                    durationSeconds = info.duration.coerceAtLeast(0L)
-                )
+                    adaptiveManifest != null -> ResolvedKaraokeStream(
+                        streamUrl = adaptiveManifest.first,
+                        videoMimeType = adaptiveManifest.second,
+                        title = info.name,
+                        channelName = info.uploaderName,
+                        durationSeconds = info.duration.coerceAtLeast(0L)
+                    )
+                    Build.VERSION.SDK_INT < 16 -> throw IllegalStateException(
+                        "Perangkat Android 14–15 memerlukan stream progressive dengan audio gabungan. Video ini hanya menyediakan format adaptif."
+                    )
+                    else -> throw IllegalStateException(
+                        "NewPipe tidak mengembalikan URL stream yang dapat diputar. Video mungkin memerlukan token atau metode ekstraksi YouTube yang lebih baru."
+                    )
+                }
             }
             callback(result)
         }
