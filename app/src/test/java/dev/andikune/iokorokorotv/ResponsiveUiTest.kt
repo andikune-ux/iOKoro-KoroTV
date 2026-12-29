@@ -23,4 +23,18 @@ class ResponsiveUiTest {
     @Test fun televisionScaleNeverFallsBelowUsableMinimum() {
         assertEquals(0.90f, ResponsiveUi.calculateScale(640, 360, true), 0.001f)
     }
+
+    @Test fun compactPlayerDockAlwaysFitsItsControls() {
+        val narrowPhoneVideo = ResponsiveUi.calculateCompactPlayerVideoHeight(273)
+        val narrowPhoneDock = ResponsiveUi.calculateCompactPlayerDockHeight(narrowPhoneVideo)
+        assertTrue(narrowPhoneDock >= 88)
+        assertTrue(narrowPhoneDock >= narrowPhoneVideo + 8)
+    }
+
+    @Test fun compactPlayerVideoGrowsWithAvailableWidth() {
+        val narrow = ResponsiveUi.calculateCompactPlayerVideoHeight(320)
+        val wide = ResponsiveUi.calculateCompactPlayerVideoHeight(412)
+        assertTrue(wide > narrow)
+        assertTrue(ResponsiveUi.calculateCompactPlayerDockHeight(wide) >= wide + 8)
+    }
 }
