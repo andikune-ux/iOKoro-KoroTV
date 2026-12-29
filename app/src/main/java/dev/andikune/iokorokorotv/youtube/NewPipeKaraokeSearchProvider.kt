@@ -235,7 +235,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
 
                 val separateAudio = if (separateVideo != null) {
                     info.audioStreams
-                        .filter { supportedStream(it) }
+                        .filter { supportedStream(it) && it.deliveryMethod == separateVideo.deliveryMethod }
                         .maxByOrNull { it.averageBitrate }
                 } else null
 
