@@ -111,7 +111,7 @@ class KaraokeCelebrationDialog(
             ).apply {
                 cornerRadius = dp(context, 24).toFloat()
                 setStroke(dp(context, 1), Color.rgb(125, 111, 194))
-            ))
+            })
         }
         scorePanel.addView(TextView(context).apply {
             text = "SKOR PENAMPILAN"
