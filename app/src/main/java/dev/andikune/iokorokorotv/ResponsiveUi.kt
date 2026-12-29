@@ -28,7 +28,7 @@ class ResponsiveUi(activity: Activity) {
             activity.packageManager.hasSystemFeature("android.software.leanback")
 
     // A phone remains a phone in landscape even when its width exceeds 760dp.
-    val isCompactPhone: Boolean = !isTelevision && smallestWidthDp < 600
+    val isCompactPhone: Boolean = !isTelevision && (smallestWidthDp < 600 || widthDp < 600)
 
     val scale: Float = calculateScale(widthDp, heightDp, isTelevision)
     val spacingScale: Float = (scale * if (heightDp < 420) 0.96f else 1f)
@@ -38,7 +38,7 @@ class ResponsiveUi(activity: Activity) {
 
     fun gap(value: Int): Int = (value * spacingScale).roundToInt().coerceAtLeast(1)
 
-    fun sp(value: Float): Float = (value * scale).coerceAtLeast(11f)
+    fun sp(value: Float): Float = (value * scale).coerceAtLeast(if (isCompactPhone) 10f else 11f)
 
     /** Preserve comfortable phone touch targets and larger TV remote targets. */
     fun touchHeight(value: Int = 48): Int =
