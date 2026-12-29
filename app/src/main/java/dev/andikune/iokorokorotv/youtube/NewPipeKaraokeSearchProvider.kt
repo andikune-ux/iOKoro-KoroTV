@@ -8,6 +8,9 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.Stream
+import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeOtfDashManifestCreator
+import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeProgressiveDashManifestCreator
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request as ExtractorRequest
 import org.schabi.newpipe.extractor.downloader.Response
@@ -22,6 +25,8 @@ data class ResolvedKaraokeStream(
     val audioStreamUrl: String? = null,
     val videoMimeType: String? = null,
     val audioMimeType: String? = null,
+    val videoDashManifest: String? = null,
+    val audioDashManifest: String? = null,
     val title: String,
     val channelName: String,
     val durationSeconds: Long
@@ -162,16 +167,49 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 initializeExtractor()
                 val info = StreamInfo.getInfo(sourceUrl)
                 val maxPreferredHeight = if (Build.VERSION.SDK_INT < 16) 480 else 1080
-                fun supportedDelivery(method: DeliveryMethod): Boolean {
-                    if (method == DeliveryMethod.PROGRESSIVE_HTTP) return true
-                    if (Build.VERSION.SDK_INT < 16) return false
-                    return method.name == "HLS" || method.name == "DASH"
+                fun supportedStream(stream: Stream): Boolean {
+                    val method = stream.deliveryMethod
+                    val content = stream.content
+                    if (method == DeliveryMethod.TORRENT) return false
+                    if (Build.VERSION.SDK_INT < 16) {
+                        return method == DeliveryMethod.PROGRESSIVE_HTTP &&
+                            stream.isUrl && content.startsWith("https://", true)
+                    }
+                    return when (method) {
+                        DeliveryMethod.PROGRESSIVE_HTTP, DeliveryMethod.HLS ->
+                            stream.isUrl && content.startsWith("https://", true)
+                        DeliveryMethod.DASH ->
+                            content.startsWith("https://", true) &&
+                                (stream.isUrl || stream.itagItem != null)
+                        else -> false
+                    }
                 }
-                fun validStream(url: String, isUrl: Boolean, method: DeliveryMethod): Boolean =
-                    isUrl && url.startsWith("https://", true) && supportedDelivery(method)
-                fun mimeFor(method: DeliveryMethod): String? = when (method.name) {
-                    "HLS" -> "application/x-mpegURL"
-                    "DASH" -> "application/dash+xml"
+                fun dashManifestFor(stream: Stream): String? {
+                    if (Build.VERSION.SDK_INT < 16) return null
+                    val itag = stream.itagItem ?: return null
+                    return when (stream.deliveryMethod) {
+                        DeliveryMethod.PROGRESSIVE_HTTP -> {
+                            if (stream is AudioStream ||
+                                (stream is VideoStream && stream.isVideoOnly())) {
+                                YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(
+                                    stream.content, itag, info.duration
+                                )
+                            } else null
+                        }
+                        DeliveryMethod.DASH -> {
+                            if (!stream.isUrl) {
+                                YoutubeOtfDashManifestCreator.fromOtfStreamingUrl(
+                                    stream.content, itag, info.duration
+                                )
+                            } else null
+                        }
+                        else -> null
+                    }
+                }
+                fun mimeFor(stream: Stream, dashManifest: String?): String? = when {
+                    dashManifest != null -> "application/dash+xml"
+                    stream.deliveryMethod == DeliveryMethod.HLS -> "application/x-mpegURL"
+                    stream.deliveryMethod == DeliveryMethod.DASH -> "application/dash+xml"
                     else -> null
                 }
                 fun heightScore(height: Int): Int = when {
@@ -180,64 +218,48 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                     else -> 1000 + height - maxPreferredHeight
                 }
 
+                // Follow NewPipe's resolver model: normal and video-only tracks are separate lists.
+                // YouTube progressive audio/video-only and OTF DASH tracks need generated MPD
+                // manifests; their content is not always a directly playable manifest URL.
                 val muxedStream = info.videoStreams
-                    .filter { validStream(it.content, it.isUrl, it.deliveryMethod) && !it.isVideoOnly() }
+                    .filter { supportedStream(it) && !it.isVideoOnly() }
                     .minByOrNull { heightScore(it.height) }
 
-                // API 16+ supports adaptive HLS/DASH and progressive tracks. Pair audio only
-                // when both tracks use the same delivery protocol to avoid incompatible timelines.
-                // NewPipe keeps video-only formats in a dedicated collection.
-                // They are not part of info.videoStreams.
                 val separateVideo = if (Build.VERSION.SDK_INT >= 16) {
                     info.videoOnlyStreams
-                        .filter { validStream(it.content, it.isUrl, it.deliveryMethod) }
+                        .filter { supportedStream(it) }
                         .minByOrNull { heightScore(it.height) }
                 } else null
+
                 val separateAudio = if (separateVideo != null) {
                     info.audioStreams
-                        .filter {
-                            validStream(it.content, it.isUrl, it.deliveryMethod) &&
-                                it.deliveryMethod == separateVideo.deliveryMethod
-                        }
+                        .filter { supportedStream(it) }
                         .maxByOrNull { it.averageBitrate }
                 } else null
 
                 val useSeparateTracks = separateVideo != null && separateAudio != null
-                val adaptiveManifest = if (Build.VERSION.SDK_INT >= 16) {
-                    when {
-                        info.hlsUrl.startsWith("https://", true) ->
-                            info.hlsUrl to "application/x-mpegURL"
-                        info.dashMpdUrl.startsWith("https://", true) ->
-                            info.dashMpdUrl to "application/dash+xml"
-                        else -> null
-                    }
-                } else null
+                val selectedVideo: Stream = (if (useSeparateTracks) separateVideo else muxedStream)
+                    ?: throw IllegalStateException(
+                        if (Build.VERSION.SDK_INT < 16)
+                            "Perangkat Android 14–15 memerlukan stream progressive dengan audio gabungan."
+                        else
+                            "NewPipe tidak menyediakan track video yang dapat diputar untuk video ini."
+                    )
+                val selectedAudio: Stream? = if (useSeparateTracks) separateAudio else null
+                val videoManifest = dashManifestFor(selectedVideo)
+                val audioManifest = selectedAudio?.let { dashManifestFor(it) }
 
-                val selectedVideo = if (useSeparateTracks) separateVideo else muxedStream
-                when {
-                    selectedVideo != null -> ResolvedKaraokeStream(
-                        streamUrl = selectedVideo.content,
-                        audioStreamUrl = if (useSeparateTracks) separateAudio?.content else null,
-                        videoMimeType = mimeFor(selectedVideo.deliveryMethod),
-                        audioMimeType = if (useSeparateTracks) separateAudio?.let { mimeFor(it.deliveryMethod) } else null,
-                        title = info.name,
-                        channelName = info.uploaderName,
-                        durationSeconds = info.duration.coerceAtLeast(0L)
-                    )
-                    adaptiveManifest != null -> ResolvedKaraokeStream(
-                        streamUrl = adaptiveManifest.first,
-                        videoMimeType = adaptiveManifest.second,
-                        title = info.name,
-                        channelName = info.uploaderName,
-                        durationSeconds = info.duration.coerceAtLeast(0L)
-                    )
-                    Build.VERSION.SDK_INT < 16 -> throw IllegalStateException(
-                        "Perangkat Android 14–15 memerlukan stream progressive dengan audio gabungan. Video ini hanya menyediakan format adaptif."
-                    )
-                    else -> throw IllegalStateException(
-                        "NewPipe tidak mengembalikan URL stream yang dapat diputar. Video mungkin memerlukan token atau metode ekstraksi YouTube yang lebih baru."
-                    )
-                }
+                ResolvedKaraokeStream(
+                    streamUrl = selectedVideo.content,
+                    audioStreamUrl = selectedAudio?.content,
+                    videoMimeType = mimeFor(selectedVideo, videoManifest),
+                    audioMimeType = selectedAudio?.let { mimeFor(it, audioManifest) },
+                    videoDashManifest = videoManifest,
+                    audioDashManifest = audioManifest,
+                    title = info.name,
+                    channelName = info.uploaderName,
+                    durationSeconds = info.duration.coerceAtLeast(0L)
+                )
             }
             callback(result)
         }
