@@ -593,9 +593,9 @@ class MainActivity : Activity() {
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setHintTextColor(KoroTheme.textSecondary)
             setTextColor(Color.WHITE)
-            textSize = ui.sp(16f)
+            textSize = ui.sp(if (ui.isCompactPhone) 11f else 16f)
             setSingleLine(true)
-            setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12))
+            setPadding(ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 12), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 12))
             isFocusable = true
             isFocusableInTouchMode = true
             setBackgroundDrawable(rounded(KoroTheme.background, 14))
@@ -769,12 +769,12 @@ class MainActivity : Activity() {
         card.addView(label(item.title, if (ui.isCompactPhone) 11 else 17, KoroTheme.textPrimary, true).apply { maxLines = 2 })
         val matchLabel = TextView(this).apply {
             text = item.matchType.name.replace('_', ' ')
-            textSize = ui.sp(10f)
+            textSize = ui.sp(if (ui.isCompactPhone) 8f else 10f)
             setTextColor(Color.rgb(221, 210, 255))
-            setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+            setPadding(ui.dp(if (ui.isCompactPhone) 5 else 10), ui.dp(4), ui.dp(if (ui.isCompactPhone) 5 else 10), ui.dp(4))
             setBackgroundDrawable(rounded(Color.rgb(61, 43, 96), 20))
         }
-        card.addView(matchLabel, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(7) })
+        card.addView(matchLabel, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.gap(if (ui.isCompactPhone) 3 else 7) })
         if (!ui.isCompactPhone) card.addView(label(item.channelName, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(10)) })
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
