@@ -200,7 +200,7 @@ class PersistentPlayerPanel(
         titleLabel.text = title
         channelLabel.text = channel
         statusLabel.text = message
-        placeholder.text = "VIDEO KARAOKE\\n\\n$message"
+        placeholder.text = "VIDEO KARAOKE\n\n$message"
         placeholder.alpha = 1f
         placeholder.visibility = View.VISIBLE
     }
@@ -208,7 +208,7 @@ class PersistentPlayerPanel(
     fun showError(message: String) {
         playbackErrorHandler = null
         statusLabel.text = "VIDEO GAGAL DIPUTAR"
-        placeholder.text = "VIDEO GAGAL DIPUTAR\\n\\n$message"
+        placeholder.text = "VIDEO GAGAL DIPUTAR\n\n$message"
         placeholder.alpha = 1f
         placeholder.visibility = View.VISIBLE
         updatePlayButton()
