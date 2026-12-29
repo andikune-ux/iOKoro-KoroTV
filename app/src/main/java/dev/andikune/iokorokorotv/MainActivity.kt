@@ -485,7 +485,7 @@ class MainActivity : Activity() {
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
         if (ui.isCompactPhone) {
-            body.addView(playerPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(126)))
+            body.addView(playerPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(86)))
         } else {
             body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
         }
