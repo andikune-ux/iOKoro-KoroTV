@@ -7,6 +7,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
 import android.view.View
@@ -35,6 +36,7 @@ class WelcomeAnimationView(context: Context, private val ui: ResponsiveUi) : Vie
     private val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val playPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val barRect = RectF()
     private val sparklePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private var phase = 0f
     private var attached = false
@@ -201,7 +203,8 @@ class WelcomeAnimationView(context: Context, private val ui: ResponsiveUi) : Vie
             barPaint.shader = LinearGradient(x, baseY - height, x, baseY,
                 intArrayOf(Color.rgb(0, 220, 255), Color.rgb(186, 65, 255)),
                 null, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(x, baseY - height, x + barWidth, baseY, 6f, 6f, barPaint)
+            barRect.set(x, baseY - height, x + barWidth, baseY)
+            canvas.drawRoundRect(barRect, 6f, 6f, barPaint)
         }
         barPaint.shader = null
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
