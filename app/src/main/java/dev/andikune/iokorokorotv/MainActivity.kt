@@ -1383,14 +1383,6 @@ class MainActivity : Activity() {
         handleBackRequest()
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if ((event?.repeatCount ?: 0) == 0) handleBackRequest()
-            return true
-        }
-        return super.onKeyDown(keyCode, event)
-    }
-
     override fun onDestroy() {
         activityDestroyed = true
         if (downloadReceiverRegistered) {
