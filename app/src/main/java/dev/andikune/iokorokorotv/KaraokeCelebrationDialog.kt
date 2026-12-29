@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -86,7 +87,7 @@ class KaraokeCelebrationDialog(
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.06f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) setLetterSpacing(0.06f)
         }
         content.addView(title, LinearLayout.LayoutParams(-1, -2))
 
@@ -118,7 +119,7 @@ class KaraokeCelebrationDialog(
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(205, 202, 230))
             typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.12f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) setLetterSpacing(0.12f)
         })
         scorePanel.addView(TextView(context).apply {
             text = score.toString()
@@ -197,14 +198,18 @@ class KaraokeCelebrationDialog(
             addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             attributes = attributes.apply { dimAmount = 0f }
-            decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            var immersiveFlags = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+                immersiveFlags = immersiveFlags or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
                     View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                     View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
                     View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                )
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                immersiveFlags = immersiveFlags or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            }
+            decorView.systemUiVisibility = immersiveFlags
         }
         dialog.setOnDismissListener {
             dismissed = true
