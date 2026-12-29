@@ -158,20 +158,25 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 initializeExtractor()
                 val info = StreamInfo.getInfo(sourceUrl)
                 val maxPreferredHeight = if (Build.VERSION.SDK_INT < 16) 480 else 1080
-                val candidates = info.videoStreams.filter {
-                    it.isUrl && it.content.startsWith("http", true) && !it.isVideoOnly() &&
+                val candidates = info.videoStreams.filter { stream ->
+                    stream.isUrl &&
+                        stream.content.startsWith("https://", true) &&
+                        !stream.isVideoOnly() &&
                         if (Build.VERSION.SDK_INT < 16) {
-                            it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP ||
-                                it.deliveryMethod == DeliveryMethod.HLS
+                            // MediaPlayer fallback: use a muxed progressive file only.
+                            stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
                         } else {
-                            it.deliveryMethod != DeliveryMethod.TORRENT
+                            // Matching ExoPlayer modules are included for all accepted delivery types.
+                            stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP ||
+                                stream.deliveryMethod == DeliveryMethod.HLS ||
+                                stream.deliveryMethod == DeliveryMethod.DASH
                         }
                 }
                 val stream = candidates.minWithOrNull(
                     compareBy<VideoStream>(
                         {
                             when {
-                                it.height <= 0 -> 5000
+                                it.height <= 0 -> Int.MAX_VALUE
                                 it.height <= maxPreferredHeight -> maxPreferredHeight - it.height
                                 else -> 1000 + it.height - maxPreferredHeight
                             }
