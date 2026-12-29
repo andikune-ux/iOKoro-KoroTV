@@ -64,6 +64,7 @@ dependencies {
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
     implementation("com.google.android.exoplayer:exoplayer-hls:2.19.1")
     implementation("com.google.android.exoplayer:exoplayer-dash:2.19.1")
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
+    implementation("com.squareup.okhttp3:okhttp:4.10.0")
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     testImplementation("junit:junit:4.13.2")
 }
