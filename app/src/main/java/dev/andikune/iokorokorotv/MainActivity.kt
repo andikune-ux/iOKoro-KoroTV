@@ -413,7 +413,7 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
             contentDescription = "Tambahkan ke Antrian"
         }
-        panel.addView(queueButton, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(if (ui.isCompactPhone) 44 else 50))
+        panel.addView(queueButton, ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(if (ui.isCompactPhone) 44 else 50))
         val playButton = popupActionButton("Putar Sekarang", false) {
             dialog.dismiss()
             playNow(item)
@@ -422,7 +422,7 @@ class MainActivity : Activity() {
             contentDescription = "Putar Sekarang"
         }
         val playButtonParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
             ui.touchHeight(if (ui.isCompactPhone) 44 else 50)
         ).apply { topMargin = ui.dp(9) }
         panel.addView(playButton, playButtonParams)
@@ -583,7 +583,7 @@ class MainActivity : Activity() {
         header.addView(settingsIcon, LinearLayout.LayoutParams(ui.dp(50), ui.touchHeight(50)).apply {
             leftMargin = ui.dp(6)
         })
-        root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        root.addView(header, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         body = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
@@ -599,7 +599,7 @@ class MainActivity : Activity() {
                     dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(selected.title))
             )
         }
-        body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
+        body.addView(playerPanel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, ui.playerWeight))
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -621,9 +621,9 @@ class MainActivity : Activity() {
 
             override fun onChildViewRemoved(parent: View?, child: View?) = Unit
         })
-        scroll.addView(content, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
-        body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
-        root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        scroll.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        body.addView(scroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, ui.contentWeight))
+        root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val host = DeveloperGestureFrameLayout(this) { scale ->
             getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE).edit()
                 .putFloat(KEY_UI_SCALE, scale)
@@ -694,7 +694,7 @@ class MainActivity : Activity() {
         metrics.addView(metricCard("ANTREAN", queue.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { rightMargin = ui.gap(4) })
         metrics.addView(metricCard("FAVORIT", favorites.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(2); rightMargin = ui.gap(2) })
         metrics.addView(metricCard("RIWAYAT", history.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(4) })
-        content.addView(metrics, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        content.addView(metrics, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addSectionTitle("Baru Diputar")
         addSectionSubtitle("Lanjutkan sesi karaoke terakhir")
         if (history.isEmpty()) addEmptyCard("Riwayat pemutaran akan muncul di sini.")
@@ -725,7 +725,7 @@ class MainActivity : Activity() {
             setBackgroundDrawable(rounded(KoroTheme.background, 14))
         }
         activeSearchInput = input
-        panel.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 38 else 54))
+        panel.addView(input, ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 38 else 54))
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val performSearch: () -> Unit = {
             val query = input.text?.toString().orEmpty().trim()
@@ -761,9 +761,9 @@ class MainActivity : Activity() {
             } else false
         }
         panel.addView(actionButton(if (ui.isCompactPhone) "⌕ CARI" else "⌕  CARI KARAOKE") { performSearch() },
-            LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(48))
-        panel.addView(results, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(48))
+        panel.addView(results, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         params.bottomMargin = ui.gap(14)
         content.addView(panel, params)
     }
@@ -808,10 +808,10 @@ class MainActivity : Activity() {
         // Tampilkan enam baris rekomendasi sekaligus; guliran tetap berada di dalam daftar.
         val recommendationRowHeight = if (ui.isCompactPhone) 46 else 76
         val recommendationRowGap = 5
-        card.addView(recommendationListScroll, LinearLayout.LayoutParams.MATCH_PARENT,
+        card.addView(recommendationListScroll, ViewGroup.LayoutParams.MATCH_PARENT,
             ui.dp((recommendationRowHeight + recommendationRowGap) * 6))
         recommendationListScroll.post { restoreRecommendationPosition() }
-        content.addView(card, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        content.addView(card, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         recommendationSectionCard = card
         applyDeveloperTextSelection(container, isCopyTextEnabled())
     }
@@ -888,7 +888,7 @@ class MainActivity : Activity() {
                 setPadding(0, ui.dp(3), 0, 0)
             })
             row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 46 else 76))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 46 else 76))
             lp.bottomMargin = ui.dp(5)
             container.addView(row, lp)
         }
@@ -1006,8 +1006,8 @@ class MainActivity : Activity() {
         }
         actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
         keepFocusedChildVisible(actionsScroll, actions)
-        card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, buttonHeight + ui.gap(4))
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        card.addView(actionsScroll, ViewGroup.LayoutParams.MATCH_PARENT, buttonHeight + ui.gap(4))
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.gap(12))
         parent.addView(card, lp)
     }
@@ -1275,7 +1275,7 @@ class MainActivity : Activity() {
             }
             row.addView(modeSwitch, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.touchHeight(52)))
             content.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = ui.dp(8) })
         }
@@ -1346,7 +1346,7 @@ class MainActivity : Activity() {
         about.addView(label("iOKoro-KoroTV", 17, KoroTheme.textPrimary, true))
         about.addView(label("Versi $versionName", 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(8)) })
         about.addView(label("Pemutar internal • Android TV dan touchscreen", 13, KoroTheme.textSecondary, false))
-        content.addView(about, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        content.addView(about, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addDeveloperModeSettings()
         addSectionTitle("Pembaruan aplikasi")
         addActionCard("↻  Periksa pembaruan") { updateChecker.check(showUpToDate = true, force = true) }
@@ -1393,7 +1393,7 @@ class MainActivity : Activity() {
                     setPadding(ui.dp(8), 0, ui.dp(8), 0)
                 }, LinearLayout.LayoutParams(ui.dp(48), ui.touchHeight(46)).apply { leftMargin = ui.dp(6) })
                 row.addView(actions)
-                val rowParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                val rowParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 rowParams.bottomMargin = ui.dp(8)
                 content.addView(row, rowParams)
             }
@@ -1460,7 +1460,7 @@ class MainActivity : Activity() {
                 card.addView(actions)
             }
         }
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.gap(10))
         parent.addView(card, lp)
     }
@@ -1532,7 +1532,7 @@ class MainActivity : Activity() {
 
     private fun addActionCard(text: String, click: () -> Unit) {
         val view = actionButton(text, click)
-        content.addView(view, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
+        content.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
     }
 
     private fun actionButton(text: String, click: () -> Unit): Button =
@@ -1565,7 +1565,7 @@ class MainActivity : Activity() {
     private fun addEmptyCard(message: String) {
         content.addView(label(message, 15, KoroTheme.textSecondary, false).apply {
             setPadding(ui.dp(if (ui.isCompactPhone) 8 else 20), ui.dp(if (ui.isCompactPhone) 8 else 18), ui.dp(if (ui.isCompactPhone) 8 else 20), ui.dp(if (ui.isCompactPhone) 8 else 18)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
-        }, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView =
@@ -1593,7 +1593,7 @@ class MainActivity : Activity() {
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
                 event.repeatCount >= 2 &&
                 focused != null &&
-                recommendationSectionCard?.let { isDescendantOf(focused, it as ViewGroup) } == true
+                recommendationSectionCard?.let { isDescendantOf(focused, it) } == true
             ) {
                 val nextSection = focusableAfterRecommendation()
                 if (nextSection != null) {
@@ -1629,7 +1629,7 @@ class MainActivity : Activity() {
         return null
     }
 
-    private fun isDescendantOf(view: View, parent: ViewGroup): Boolean {
+    private fun isDescendantOf(view: View, parent: View): Boolean {
         var current: View? = view
         while (current != null) {
             if (current === parent) return true
