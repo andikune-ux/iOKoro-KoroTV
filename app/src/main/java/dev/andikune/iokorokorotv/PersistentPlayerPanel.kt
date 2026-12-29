@@ -31,6 +31,7 @@ class PersistentPlayerPanel(
     private lateinit var playButton: Button
     private lateinit var surface: SurfaceView
     private lateinit var placeholder: TextView
+    private lateinit var welcomeView: WelcomeAnimationView
     private val handler = Handler(Looper.getMainLooper())
     private var released = false
     private var playbackErrorHandler: ((String) -> Unit)? = null
@@ -45,6 +46,11 @@ class PersistentPlayerPanel(
                 statusLabel.text = "SEDANG DIPUTAR  •  " + formatTime(playback.positionMs()) +
                     " / " + formatTime(playback.durationMs())
                 playButton.text = if (ui.isCompactPhone) "Ⅱ" else "Ⅱ  JEDA"
+                if (welcomeView.visibility == View.VISIBLE) {
+                    welcomeView.animate().alpha(0f).setDuration(260L).withEndAction {
+                        if (!released) welcomeView.visibility = View.GONE
+                    }.start()
+                }
                 if (placeholder.visibility == View.VISIBLE) {
                     placeholder.animate().alpha(0f).setDuration(190L)
                         .setListener(object : android.animation.Animator.AnimatorListener {
@@ -100,6 +106,13 @@ class PersistentPlayerPanel(
             contentDescription = "Video karaoke"
         }
         videoFrame.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        welcomeView = WelcomeAnimationView(context, ui).apply {
+            isFocusable = false
+            isFocusableInTouchMode = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            contentDescription = null
+        }
+        videoFrame.addView(welcomeView, FrameLayout.LayoutParams(-1, -1))
         placeholder = TextView(context).apply {
             text = "VIDEO KARAOKE\n\nPilih lagu untuk mulai memutar"
             gravity = Gravity.CENTER
@@ -107,6 +120,7 @@ class PersistentPlayerPanel(
             setTextColor(KoroTheme.textSecondary)
             setBackgroundColor(0xFF090B11.toInt())
         }
+        placeholder.visibility = View.GONE
         videoFrame.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
         addView(videoFrame, LayoutParams(-1, -2))
         playback.attach(surface)
@@ -230,6 +244,7 @@ class PersistentPlayerPanel(
         titleLabel.text = title
         channelLabel.text = channel
         statusLabel.text = message
+        welcomeView.visibility = View.GONE
         placeholder.text = "VIDEO KARAOKE\n\n$message"
         placeholder.alpha = 1f
         placeholder.visibility = View.VISIBLE
@@ -238,6 +253,7 @@ class PersistentPlayerPanel(
     fun showError(message: String) {
         playbackErrorHandler = null
         statusLabel.text = "VIDEO GAGAL DIPUTAR"
+        welcomeView.visibility = View.GONE
         placeholder.text = "VIDEO GAGAL DIPUTAR\n\n$message"
         placeholder.alpha = 1f
         placeholder.visibility = View.VISIBLE
