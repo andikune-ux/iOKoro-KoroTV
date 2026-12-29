@@ -196,8 +196,8 @@ class WelcomeAnimationView(context: Context, private val ui: ResponsiveUi) : Vie
         val barWidth = 24f
         val baseY = 585f
         for (index in 0 until count) {
-            val wave = (sin(index * 0.72 + phase * 1.65) + 1.0) / 2.0
-            val accent = (sin(index * 0.25 + phase * 0.65) + 1.0) / 2.0
+            val wave = (sin(index * 0.72 + phase) + 1.0) / 2.0
+            val accent = (sin(index * 0.25 + phase * 2.0) + 1.0) / 2.0
             val height = 18f + (wave * (0.28 + accent * 0.72) * 78f).toFloat()
             val x = startX + index * (barWidth + gap)
             barPaint.shader = LinearGradient(x, baseY - height, x, baseY,
