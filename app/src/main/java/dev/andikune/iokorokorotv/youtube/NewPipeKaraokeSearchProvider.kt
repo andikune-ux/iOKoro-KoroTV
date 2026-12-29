@@ -194,7 +194,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                         .maxByOrNull { it.averageBitrate }
                 } else null
 
-                val selectedVideo = if (separateVideo != null && separateAudio != null) separateVideo else muxedStream
+                val selectedVideo = (if (separateVideo != null && separateAudio != null) separateVideo else muxedStream)
                     ?: throw IllegalStateException(
                         "Tidak ditemukan stream progressive yang kompatibel. Video ini mungkin hanya menyediakan format adaptif yang belum didukung perangkat."
                     )
