@@ -126,6 +126,7 @@ class WelcomeAnimationView(context: Context, private val ui: ResponsiveUi) : Vie
         canvas.drawPath(triangle, playPaint)
         canvas.restore()
 
+        textPaint.color = Color.WHITE
         textPaint.textSize = 58f
         canvas.drawText("Selamat Datang di", 600f, 405f, textPaint)
         textPaint.textSize = 78f
