@@ -62,6 +62,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("androidx.multidex:multidex:2.0.1")
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
+    implementation("com.google.android.exoplayer:exoplayer-hls:2.19.1")
+    implementation("com.google.android.exoplayer:exoplayer-dash:2.19.1")
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
     testImplementation("junit:junit:4.13.2")
 }
