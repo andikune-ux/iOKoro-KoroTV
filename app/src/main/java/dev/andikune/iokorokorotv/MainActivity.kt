@@ -847,6 +847,7 @@ class MainActivity : Activity() {
                         item.channelName.ifBlank { "Karaoke" },
                         "STREAM BERMASALAH • MEMPERBARUI ALAMAT…"
                     )
+                    karaokeProvider.invalidate(item.videoId)
                     karaokeProvider.resolve(item.videoId) { refreshed ->
                         runOnUiThread {
                             if (activityDestroyed || isFinishing || requestId != playbackRequestGeneration) return@runOnUiThread
