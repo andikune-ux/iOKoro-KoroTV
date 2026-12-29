@@ -166,7 +166,7 @@ class PersistentPlayerPanel(
         playback.setOnCompletionListener {
             post { if (!released) onNext?.invoke() }
         }
-        KoroMotion.animateIn(this, 90L, ui.dp(12).toFloat())
+        KoroMotion.animateIn(this, 90L, ui.px(12).toFloat(), ui.entranceDurationMs)
         handler.post(ticker)
     }
 
@@ -192,7 +192,7 @@ class PersistentPlayerPanel(
                     setColor(KoroTheme.surfaceRaised); cornerRadius = ui.dp(12).toFloat()
                 })
             })
-            KoroMotion.bindFocus(this, 1.055f)
+            KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
             setOnClickListener { action() }
         }
 
