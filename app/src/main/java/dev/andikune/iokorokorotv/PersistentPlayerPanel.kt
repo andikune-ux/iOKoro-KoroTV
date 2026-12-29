@@ -81,7 +81,17 @@ class PersistentPlayerPanel(
                 setMeasuredDimension(measuredWidth, resolvedHeight)
                 val childWidth = MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY)
                 val childHeight = MeasureSpec.makeMeasureSpec(resolvedHeight, MeasureSpec.EXACTLY)
-                for (index in 0 until childCount) getChildAt(index).measure(childWidth, childHeight)
+                for (index in 0 until childCount) {
+                    val child = getChildAt(index)
+                    if (child.layoutParams.height == ViewGroup.LayoutParams.WRAP_CONTENT) {
+                        child.measure(
+                            childWidth,
+                            MeasureSpec.makeMeasureSpec(resolvedHeight, MeasureSpec.AT_MOST)
+                        )
+                    } else {
+                        child.measure(childWidth, childHeight)
+                    }
+                }
             }
         }.apply { setBackgroundColor(Color.BLACK) }
         surface = SurfaceView(context).apply {
