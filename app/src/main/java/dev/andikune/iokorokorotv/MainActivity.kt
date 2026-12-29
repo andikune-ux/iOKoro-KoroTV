@@ -593,6 +593,7 @@ class MainActivity : Activity() {
         loadRecommendations()
         addSearchPanel(0)
         val queue = database.getQueue()
+        playerPanel.setUpcomingQueue(queue)
         val favorites = database.getFavorites()
         val history = database.getHistory()
         val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -600,10 +601,6 @@ class MainActivity : Activity() {
         metrics.addView(metricCard("FAVORIT", favorites.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(2); rightMargin = ui.gap(2) })
         metrics.addView(metricCard("RIWAYAT", history.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(4) })
         content.addView(metrics, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        addSectionTitle("Antrian Berikutnya")
-        addSectionSubtitle("Lagu yang siap diputar setelah ini")
-        if (queue.isEmpty()) addEmptyCard("Antrean masih kosong. Cari lagu untuk memulai.")
-        else queue.take(3).forEach { addStoredItem(it, false) }
         addSectionTitle("Baru Diputar")
         addSectionSubtitle("Lanjutkan sesi karaoke terakhir")
         if (history.isEmpty()) addEmptyCard("Riwayat pemutaran akan muncul di sini.")
@@ -928,6 +925,7 @@ class MainActivity : Activity() {
         if (index !in items.indices) return
         activeQueue = items
         activeQueueIndex = index
+        playerPanel.setUpcomingQueue(database.getQueue())
         val item = items[index]
         resolveAndPlay(
             KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)),
@@ -951,6 +949,7 @@ class MainActivity : Activity() {
         content.removeAllViews()
         addSearchPanel(1)
         val items = database.getQueue()
+        playerPanel.setUpcomingQueue(items)
         addSectionTitle("Antrean pemutaran")
         addSectionSubtitle("${items.size} lagu menunggu giliran")
         if (items.isEmpty()) {
