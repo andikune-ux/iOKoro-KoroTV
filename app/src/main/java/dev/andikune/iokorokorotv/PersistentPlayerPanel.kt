@@ -45,6 +45,21 @@ class PersistentPlayerPanel(
             cornerRadius = ui.dp(16).toFloat()
         })
     }
+    private val upcomingQueueItems = LinearLayout(context).apply {
+        orientation = VERTICAL
+        descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+    }
+    private val upcomingQueueScroll = android.widget.ScrollView(context).apply {
+        isFillViewport = false
+        isVerticalScrollBarEnabled = true
+        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        isFocusable = false
+        addView(upcomingQueueItems, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+    }
 
     var onPrevious: (() -> Unit)? = null
     var onNext: (() -> Unit)? = null
@@ -207,6 +222,16 @@ class PersistentPlayerPanel(
             addView(detailsPanel, LayoutParams(-1, -2))
         }
 
+        upcomingQueuePanel.addView(TextView(context).apply {
+            text = "ANTRIAN BERIKUTNYA"
+            textSize = ui.sp(if (ui.isCompactPhone) 10f else 12f)
+            setTextColor(KoroTheme.accent)
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        upcomingQueuePanel.addView(upcomingQueueScroll, LayoutParams(
+            LayoutParams.MATCH_PARENT,
+            ui.dp(if (ui.isCompactPhone) 116 else 190)
+        ).apply { topMargin = ui.dp(5) })
         addView(upcomingQueuePanel, LayoutParams(-1, -2).apply {
             topMargin = ui.dp(8)
         })
@@ -265,23 +290,17 @@ class PersistentPlayerPanel(
         }
 
     fun setUpcomingQueue(items: List<QueueItem>) {
-        upcomingQueuePanel.removeAllViews()
-        upcomingQueuePanel.addView(TextView(context).apply {
-            text = "ANTRIAN BERIKUTNYA"
-            textSize = ui.sp(if (ui.isCompactPhone) 10f else 12f)
-            setTextColor(KoroTheme.accent)
-            typeface = Typeface.DEFAULT_BOLD
-        })
+        upcomingQueueItems.removeAllViews()
         if (items.isEmpty()) {
-            upcomingQueuePanel.addView(TextView(context).apply {
+            upcomingQueueItems.addView(TextView(context).apply {
                 text = "Belum ada lagu dalam antrean."
                 textSize = ui.sp(if (ui.isCompactPhone) 10f else 12f)
                 setTextColor(KoroTheme.textSecondary)
-                setPadding(0, ui.dp(6), 0, 0)
-            })
+                setPadding(ui.dp(2), ui.dp(7), ui.dp(2), ui.dp(7))
+            }, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
             return
         }
-        items.take(3).forEachIndexed { index, item ->
+        items.forEachIndexed { index, item ->
             val row = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -304,22 +323,29 @@ class PersistentPlayerPanel(
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
             }, LayoutParams(ui.dp(24), LayoutParams.WRAP_CONTENT))
-            val details = LinearLayout(context).apply { orientation = VERTICAL }
+            val details = LinearLayout(context).apply {
+                orientation = VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
             details.addView(TextView(context).apply {
                 text = item.title
                 textSize = ui.sp(if (ui.isCompactPhone) 10f else 13f)
                 setTextColor(KoroTheme.textPrimary)
                 typeface = Typeface.DEFAULT_BOLD
                 maxLines = 2
-            })
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
             if (!ui.isCompactPhone) details.addView(TextView(context).apply {
                 text = item.channel
                 textSize = ui.sp(10f)
                 setTextColor(KoroTheme.textSecondary)
                 maxLines = 1
-            })
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
             row.addView(details, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            upcomingQueuePanel.addView(row, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
+            upcomingQueueItems.addView(row, LayoutParams(-1, LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = ui.dp(3)
+            })
         }
     }
 
