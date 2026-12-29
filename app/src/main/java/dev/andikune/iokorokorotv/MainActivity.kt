@@ -61,6 +61,8 @@ class MainActivity : Activity() {
     private var recommendationSectionCard: View? = null
     private var recommendationsLoaded = false
     private var recommendationItems: List<KaraokeSearchResult> = emptyList()
+    private var recommendationScrollY = 0
+    private var recommendationFocusedVideoId: String? = null
     private val recommendationProvider = NewPipeKaraokeSearchProvider()
     private val thumbnailExecutor = Executors.newFixedThreadPool(3)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -657,8 +659,18 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        recommendationScroll?.let { recommendationScrollY = it.scrollY }
+        currentFocus?.let { focused ->
+            val card = recommendationSectionCard
+            if (card != null && isDescendantOf(focused, card)) {
+                recommendationFocusedVideoId = focused.tag as? String ?: recommendationFocusedVideoId
+            }
+        }
         activeSection = 0
         content.removeAllViews()
+        recommendationContainer = null
+        recommendationScroll = null
+        recommendationSectionCard = null
         addSearchPanel(0)
         addRecommendationsSection()
         loadRecommendations()
@@ -774,7 +786,6 @@ class MainActivity : Activity() {
         } else {
             renderRecommendations(container)
         }
-        card.addView(container, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val recommendationListScroll = ScrollView(this).apply {
             isFillViewport = false
             isVerticalScrollBarEnabled = true
@@ -791,6 +802,7 @@ class MainActivity : Activity() {
         ))
         card.addView(recommendationListScroll, LinearLayout.LayoutParams.MATCH_PARENT,
             ui.dp(if (ui.isCompactPhone) 220 else 360))
+        recommendationListScroll.post { restoreRecommendationPosition() }
         content.addView(card, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         recommendationSectionCard = card
         applyDeveloperTextSelection(container, isCopyTextEnabled())
@@ -812,6 +824,7 @@ class MainActivity : Activity() {
                         })
                     } else renderRecommendations(container)
                     applyDeveloperTextSelection(container, isCopyTextEnabled())
+                    recommendationScroll?.post { restoreRecommendationPosition() }
                 }
             }
         }
@@ -827,6 +840,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 contentDescription = "Putar rekomendasi ${item.title}"
+                tag = item.videoId
                 setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7))
                 setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
                 setOnClickListener { showVideoActionDialog(item) }
@@ -863,6 +877,20 @@ class MainActivity : Activity() {
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 46 else 76))
             lp.bottomMargin = ui.dp(5)
             container.addView(row, lp)
+        }
+    }
+
+    private fun restoreRecommendationPosition() {
+        val scroll = recommendationScroll ?: return
+        scroll.scrollTo(0, recommendationScrollY.coerceAtLeast(0))
+        val targetId = recommendationFocusedVideoId ?: return
+        val container = recommendationContainer ?: return
+        for (index in 0 until container.childCount) {
+            val row = container.getChildAt(index)
+            if (row.tag == targetId && row.isFocusable) {
+                row.requestFocus()
+                break
+            }
         }
     }
 
@@ -1073,10 +1101,34 @@ class MainActivity : Activity() {
             addActionCard("▶  Putar seluruh antrean") { playNextInQueue() }
             addActionCard("＋  Tambah lagu lagi") { focusSearchField() }
         }
-        items.forEach { item ->
-            addStoredItem(item, false, true)
+        if (items.isNotEmpty()) {
+            val queueItemsContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            }
+            items.forEach { item ->
+                addStoredItem(item, false, true, parent = queueItemsContainer)
+            }
+            val queueScroll = ScrollView(this).apply {
+                isFillViewport = false
+                isVerticalScrollBarEnabled = true
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+                isFocusable = false
+                isFocusableInTouchMode = false
+                isNestedScrollingEnabled = false
+                clipToPadding = false
+                setPadding(0, ui.dp(2), 0, ui.dp(4))
+                addView(queueItemsContainer, ScrollView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+            }
+            content.addView(queueScroll, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 250 else 390)
+            ).apply { topMargin = ui.dp(4) })
+            keepFocusedChildVisible(queueScroll, queueItemsContainer)
+            addActionCard("⌫  Kosongkan antrean") { database.clearQueue(); showQueue(); toast("Antrean dikosongkan") }
         }
-        if (items.isNotEmpty()) addActionCard("⌫  Kosongkan antrean") { database.clearQueue(); showQueue(); toast("Antrean dikosongkan") }
     }
 
     private fun showFavorites() {
@@ -1269,7 +1321,7 @@ class MainActivity : Activity() {
         addActionCard("Kosongkan antrean") { database.clearQueue(); showSettings(); toast("Antrean dikosongkan") }
     }
 
-    private fun addStoredItem(item: QueueItem, history: Boolean, removable: Boolean = false, favorite: Boolean = false) {
+    private fun addStoredItem(item: QueueItem, history: Boolean, removable: Boolean = false, favorite: Boolean = false, parent: LinearLayout = content) {
         val card = LinearLayout(this).apply {
             orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(ui.dp(if (ui.isCompactPhone) 7 else 20), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 20), ui.dp(if (ui.isCompactPhone) 7 else 16)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
@@ -1326,7 +1378,27 @@ class MainActivity : Activity() {
         }
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.gap(10))
-        content.addView(card, lp)
+        parent.addView(card, lp)
+    }
+
+    private fun keepFocusedChildVisible(scroll: ScrollView, container: ViewGroup) {
+        fun bind(view: View) {
+            if (view.isFocusable) {
+                view.setOnFocusChangeListener { focused, hasFocus ->
+                    if (hasFocus) {
+                        focused.post {
+                            focused.requestRectangleOnScreen(
+                                android.graphics.Rect(0, 0, focused.width, focused.height), true
+                            )
+                        }
+                    }
+                }
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) bind(view.getChildAt(index))
+            }
+        }
+        bind(container)
     }
 
     private fun keepFocusedChildVisible(scroll: HorizontalScrollView, container: ViewGroup) {
