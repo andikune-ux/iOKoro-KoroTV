@@ -21,12 +21,23 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
         }
     }
 
-    fun addToQueue(videoId: String, title: String, channel: String) {
+    fun addToQueue(videoId: String, title: String, channel: String): Boolean {
+        val db = writableDatabase
+        val existing = db.query("queue", arrayOf("position"), "video_id=?", arrayOf(videoId), null, null, "position ASC")
+        val firstPosition = try { if (existing.moveToFirst()) existing.getLong(0) else null } finally { existing.close() }
+        if (firstPosition != null) {
+            db.delete("queue", "video_id=? AND position<>?", arrayOf(videoId, firstPosition.toString()))
+            return false
+        }
         val values = ContentValues().apply { put("video_id", videoId); put("title", title); put("channel", channel) }
-        writableDatabase.insert("queue", null, values)
+        return db.insert("queue", null, values) != -1L
     }
 
-    fun getQueue(): List<QueueItem> = readItems("queue", "position ASC")
+    fun getQueue(): List<QueueItem> {
+        val db = writableDatabase
+        db.execSQL("DELETE FROM queue WHERE position NOT IN (SELECT MIN(position) FROM queue GROUP BY video_id)")
+        return readItems("queue", "position ASC")
+    }
     fun getFavorites(): List<QueueItem> = readItems("favorites", "title COLLATE NOCASE ASC")
     fun getHistory(): List<QueueItem> = readItems("history", "played_at DESC")
 
@@ -40,6 +51,9 @@ class KaraokeDatabase(context: Context) : SQLiteOpenHelper(context, "iokoro_koro
     }
 
     fun removeFromQueue(position: Long) { writableDatabase.delete("queue", "position=?", arrayOf(position.toString())) }
+    fun removeFromQueueByVideoId(videoId: String) {
+        writableDatabase.delete("queue", "video_id=?", arrayOf(videoId))
+    }
 
     /** Moves an item one slot while preserving the queue's stable row positions. */
     fun moveQueue(position: Long, direction: Int) {
