@@ -47,9 +47,15 @@ class PersistentPlayerPanel(
                     " / " + formatTime(playback.durationMs())
                 playButton.text = if (ui.isCompactPhone) "Ⅱ" else "Ⅱ  JEDA"
                 if (welcomeView.visibility == View.VISIBLE) {
-                    welcomeView.animate().alpha(0f).setDuration(260L).withEndAction {
-                        if (!released) welcomeView.visibility = View.GONE
-                    }.start()
+                    welcomeView.animate().alpha(0f).setDuration(260L)
+                        .setListener(object : android.animation.Animator.AnimatorListener {
+                            override fun onAnimationStart(animation: android.animation.Animator) {}
+                            override fun onAnimationCancel(animation: android.animation.Animator) {}
+                            override fun onAnimationRepeat(animation: android.animation.Animator) {}
+                            override fun onAnimationEnd(animation: android.animation.Animator) {
+                                if (!released && welcomeView.alpha <= 0.01f) welcomeView.visibility = View.GONE
+                            }
+                        }).start()
                 }
                 if (placeholder.visibility == View.VISIBLE) {
                     placeholder.animate().alpha(0f).setDuration(190L)
