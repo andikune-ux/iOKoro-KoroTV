@@ -635,7 +635,7 @@ class MainActivity : Activity() {
                 true
             } else false
         }
-        panel.addView(actionButton("⌕  CARI KARAOKE") { performSearch() },
+        panel.addView(actionButton(if (ui.isCompactPhone) "⌕ CARI" else "⌕  CARI KARAOKE") { performSearch() },
             LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(48))
         panel.addView(results, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -1006,7 +1006,7 @@ class MainActivity : Activity() {
     private fun addStoredItem(item: QueueItem, history: Boolean, removable: Boolean = false, favorite: Boolean = false) {
         val card = LinearLayout(this).apply {
             orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
+            setPadding(ui.dp(if (ui.isCompactPhone) 7 else 20), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 20), ui.dp(if (ui.isCompactPhone) 7 else 16)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1017,8 +1017,8 @@ class MainActivity : Activity() {
             setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 10))
             contentDescription = "Putar ${item.title}"
         }
-        details.addView(label(item.title, 16, KoroTheme.textPrimary, true).apply { maxLines = 2 })
-        details.addView(label(item.channel, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(3), 0, 0) })
+        details.addView(label(item.title, if (ui.isCompactPhone) 11 else 16, KoroTheme.textPrimary, true).apply { maxLines = 2 })
+        if (!ui.isCompactPhone) details.addView(label(item.channel, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(3), 0, 0) })
         details.setOnClickListener {
             if (removable) playQueueItem(database.getQueue(), database.getQueue().indexOfFirst { it.position == item.position })
             else resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)))
@@ -1083,7 +1083,7 @@ class MainActivity : Activity() {
     }
 
     private fun addSectionSubtitle(text: String) {
-        content.addView(label(text, 13, KoroTheme.textSecondary, false).apply {
+        if (!ui.isCompactPhone) content.addView(label(text, 13, KoroTheme.textSecondary, false).apply {
             setPadding(0, 0, 0, ui.dp(10))
         })
     }
@@ -1127,12 +1127,12 @@ class MainActivity : Activity() {
         }
 
     private fun addSectionTitle(title: String) {
-        content.addView(label(title, 24, KoroTheme.textPrimary, true).apply { setPadding(0, ui.dp(22), 0, ui.dp(5)) })
+        content.addView(label(title, if (ui.isCompactPhone) 14 else 24, KoroTheme.textPrimary, true).apply { setPadding(0, ui.dp(if (ui.isCompactPhone) 10 else 22), 0, ui.dp(5)) })
     }
 
     private fun addEmptyCard(message: String) {
         content.addView(label(message, 15, KoroTheme.textSecondary, false).apply {
-            setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(18)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
+            setPadding(ui.dp(if (ui.isCompactPhone) 8 else 20), ui.dp(if (ui.isCompactPhone) 8 else 18), ui.dp(if (ui.isCompactPhone) 8 else 20), ui.dp(if (ui.isCompactPhone) 8 else 18)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
