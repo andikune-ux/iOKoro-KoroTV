@@ -1050,13 +1050,13 @@ class MainActivity : Activity() {
                 view is Switch ||
                 view is android.widget.CompoundButton
             var interactiveParent = false
-            var parent = view.parent
-            while (parent is View) {
-                if (parent.isClickable || parent.isLongClickable) {
+            var ancestor = view.parent as? View
+            while (ancestor != null) {
+                if (ancestor.isClickable || ancestor.isLongClickable) {
                     interactiveParent = true
                     break
                 }
-                parent = parent.parent
+                ancestor = ancestor.parent as? View
             }
             if (!excluded && !view.isClickable && !view.isLongClickable && !interactiveParent) {
                 view.setTextIsSelectable(enabled && !view.text.isNullOrBlank())
