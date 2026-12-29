@@ -3,6 +3,7 @@ package dev.andikune.iokorokorotv.youtube
 /** Search adapter contract; playback and stream resolution stay in the internal player pipeline. */
 interface KaraokeSearchProvider {
     fun search(query: String, callback: (Result<List<KaraokeSearchResult>>) -> Unit)
+    fun invalidate(sourceUrl: String) {}
 }
 
 data class KaraokeSearchResult(
