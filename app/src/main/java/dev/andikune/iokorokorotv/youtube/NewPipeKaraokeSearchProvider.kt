@@ -162,15 +162,9 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                     stream.isUrl &&
                         stream.content.startsWith("https://", true) &&
                         !stream.isVideoOnly() &&
-                        if (Build.VERSION.SDK_INT < 16) {
-                            // MediaPlayer fallback: use a muxed progressive file only.
-                            stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
-                        } else {
-                            // Matching ExoPlayer modules are included for all accepted delivery types.
-                            stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP ||
-                                stream.deliveryMethod == DeliveryMethod.HLS ||
-                                stream.deliveryMethod == DeliveryMethod.DASH
-                        }
+                        // Keep the same muxed progressive format across API 14+.
+                        // HLS/DASH modules require API 16 and are intentionally excluded.
+                        stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
                 }
                 val stream = candidates.minWithOrNull(
                     compareBy<VideoStream>(
@@ -200,13 +194,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                             }
                         },
                         {
-                            when (it.deliveryMethod) {
-                                DeliveryMethod.PROGRESSIVE_HTTP -> 0
-                                DeliveryMethod.HLS -> 1
-                                DeliveryMethod.DASH -> 2
-                                DeliveryMethod.SS -> 3
-                                DeliveryMethod.TORRENT -> 4
-                            }
+                            if (it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP) 0 else 1
                         }
                     )
                 ) ?: throw IllegalStateException(
