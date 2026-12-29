@@ -57,6 +57,8 @@ class MainActivity : Activity() {
     private var gestureHost: DeveloperGestureFrameLayout? = null
     private lateinit var playerPanel: PersistentPlayerPanel
     private var recommendationContainer: LinearLayout? = null
+    private var recommendationScroll: ScrollView? = null
+    private var recommendationSectionCard: View? = null
     private var recommendationsLoaded = false
     private var recommendationItems: List<KaraokeSearchResult> = emptyList()
     private val recommendationProvider = NewPipeKaraokeSearchProvider()
@@ -766,7 +768,24 @@ class MainActivity : Activity() {
             renderRecommendations(container)
         }
         card.addView(container, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val recommendationListScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            isFocusable = false
+            isFocusableInTouchMode = false
+            clipToPadding = false
+            setPadding(0, 0, 0, ui.dp(2))
+        }
+        recommendationScroll = recommendationListScroll
+        recommendationListScroll.addView(container, ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        card.addView(recommendationListScroll, LinearLayout.LayoutParams.MATCH_PARENT,
+            ui.dp(if (ui.isCompactPhone) 220 else 360))
         content.addView(card, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        recommendationSectionCard = card
         applyDeveloperTextSelection(container, isCopyTextEnabled())
     }
 
@@ -776,7 +795,7 @@ class MainActivity : Activity() {
         recommendationProvider.search("lagu karaoke populer Indonesia") { result ->
             runOnUiThread {
                 if (activityDestroyed || isFinishing) return@runOnUiThread
-                recommendationItems = result.getOrDefault(emptyList()).take(10)
+                recommendationItems = result.getOrDefault(emptyList())
                 recommendationContainer?.let { container ->
                     container.removeAllViews()
                     if (recommendationItems.isEmpty()) {
@@ -806,6 +825,15 @@ class MainActivity : Activity() {
                 setOnClickListener { showVideoActionDialog(item) }
             }
             KoroMotion.bindFocus(row, ui.focusScale, ui.focusDurationMs)
+            row.setOnFocusChangeListener { focusedView, hasFocus ->
+                if (hasFocus) {
+                    focusedView.post {
+                        focusedView.requestRectangleOnScreen(
+                            android.graphics.Rect(0, 0, focusedView.width, focusedView.height), true
+                        )
+                    }
+                }
+            }
             KoroMotion.animateIn(row, recommendationItems.indexOf(item) * 42L, ui.px(8).toFloat(), ui.entranceDurationMs)
             val thumbnail = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -1390,6 +1418,17 @@ class MainActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && ::body.isInitialized && ::playerPanel.isInitialized) {
             val focused = currentFocus
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
+                event.repeatCount >= 2 &&
+                focused != null &&
+                recommendationSectionCard?.let { isDescendantOf(focused, it as ViewGroup) } == true
+            ) {
+                val nextSection = focusableAfterRecommendation()
+                if (nextSection != null) {
+                    nextSection.requestFocus()
+                    return true
+                }
+            }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && focused != null && isDescendantOf(focused, playerPanel)) {
                 val target = firstFocusable(content)
                 if (target != null) {
@@ -1406,6 +1445,16 @@ class MainActivity : Activity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun focusableAfterRecommendation(): View? {
+        val section = recommendationSectionCard ?: return null
+        val index = content.indexOfChild(section)
+        if (index < 0) return null
+        for (childIndex in index + 1 until content.childCount) {
+            firstFocusable(content.getChildAt(childIndex))?.let { return it }
+        }
+        return null
     }
 
     private fun isDescendantOf(view: View, parent: ViewGroup): Boolean {
