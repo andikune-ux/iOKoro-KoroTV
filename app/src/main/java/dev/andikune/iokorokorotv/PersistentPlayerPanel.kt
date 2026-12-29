@@ -150,10 +150,10 @@ class PersistentPlayerPanel(
             if (playback.isPlaying()) playback.pause() else playback.resume()
             updatePlayButton()
         }
-        controls.addView(playButton, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1.5f).apply {
+        controls.addView(playButton, LayoutParams(0, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(46), 1.5f).apply {
             leftMargin = ui.gap(5); rightMargin = ui.gap(5)
         })
-        controls.addView(makeButton(if (ui.isCompactPhone) "›" else "⏭") { onNext?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
+        controls.addView(makeButton(if (ui.isCompactPhone) "›" else "⏭") { onNext?.invoke() }, LayoutParams(0, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(46), 1f))
         detailsPanel.addView(controls, LayoutParams(-1, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(50)))
         if (ui.isCompactPhone) {
             // Keep the video at the left; put title and controls over its lower edge.
