@@ -218,11 +218,12 @@ class PersistentPlayerPanel(
         url: String,
         title: String,
         channel: String,
-        onPlaybackError: ((String) -> Unit)? = null
+        onPlaybackError: ((String) -> Unit)? = null,
+        audioStreamUrl: String? = null
     ) {
         showLoading(title, channel, "MENYIAPKAN PEMUTARAN…")
         playbackErrorHandler = onPlaybackError
-        playback.play(url)
+        playback.play(url, audioStreamUrl)
         updatePlayButton()
     }
 
