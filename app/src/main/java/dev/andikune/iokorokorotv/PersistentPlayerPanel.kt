@@ -98,7 +98,7 @@ class PersistentPlayerPanel(
             setBackgroundColor(0xFF090B11.toInt())
         }
         videoFrame.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
-        if (ui.isCompactPhone) addView(videoFrame, LayoutParams(0, -1, 0.42f))
+        if (ui.isCompactPhone) addView(videoFrame, LayoutParams(0, ui.compactPlayerVideoHeight, 0.42f))
         else addView(videoFrame, LayoutParams(-1, -2))
         playback.attach(surface)
 
@@ -121,7 +121,7 @@ class PersistentPlayerPanel(
         titleLabel.maxLines = if (ui.isCompactPhone) 1 else 2
         titleLabel.setTextColor(KoroTheme.textPrimary)
         titleLabel.typeface = Typeface.DEFAULT_BOLD
-        titleLabel.setPadding(0, ui.gap(12), 0, ui.gap(4))
+        titleLabel.setPadding(0, if (ui.isCompactPhone) ui.gap(2) else ui.gap(12), 0, if (ui.isCompactPhone) ui.gap(1) else ui.gap(4))
         detailsPanel.addView(titleLabel, LayoutParams(-1, -2))
 
         channelLabel.text = "Player akan tetap berada di sini"
