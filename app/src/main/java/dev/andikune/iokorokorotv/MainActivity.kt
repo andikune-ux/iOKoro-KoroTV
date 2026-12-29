@@ -424,11 +424,11 @@ class MainActivity : Activity() {
             setPadding(ui.gap(14), ui.gap(8), ui.gap(14), ui.gap(8))
             setBackgroundColor(KoroTheme.header)
         }
-        val brand = label("iOKORO", 17, KoroTheme.textPrimary, true).apply {
+        val brand = label(if (ui.isCompactPhone) "iO" else "iOKORO", if (ui.isCompactPhone) 14 else 17, KoroTheme.textPrimary, true).apply {
             isSingleLine = true
             maxLines = 1
         }
-        header.addView(brand, LinearLayout.LayoutParams(ui.dp(150), ui.dp(54)))
+        header.addView(brand, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 38 else 150), ui.dp(54)))
         val navScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isFillViewport = false
@@ -437,11 +437,11 @@ class MainActivity : Activity() {
             clipChildren = false
         }
         val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val titles = listOf("⌂ Beranda", "♫ Antrian", "♡ Favorit")
+        val titles = if (ui.isCompactPhone) listOf("⌂", "♫", "♡") else listOf("⌂ Beranda", "♫ Antrian", "♡ Favorit")
         navItems = titles.mapIndexed { index, title ->
-            label(title, 14, if (index == 0) KoroTheme.textPrimary else KoroTheme.textSecondary, true).apply {
+            label(title, if (ui.isCompactPhone) 12 else 14, if (index == 0) KoroTheme.textPrimary else KoroTheme.textSecondary, true).apply {
                 gravity = Gravity.CENTER
-                setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
+                setPadding(ui.dp(if (ui.isCompactPhone) 8 else 10), ui.dp(10), ui.dp(if (ui.isCompactPhone) 8 else 10), ui.dp(10))
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
@@ -477,14 +477,18 @@ class MainActivity : Activity() {
         })
         root.addView(header, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         body = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             isFocusable = false
         }
         playerPanel = PersistentPlayerPanel(this, ui)
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
-        body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
+        if (ui.isCompactPhone) {
+            body.addView(playerPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(126)))
+        } else {
+            body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
+        }
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -498,7 +502,11 @@ class MainActivity : Activity() {
             setPadding(ui.gap(14), ui.gap(14), ui.gap(14), ui.gap(24))
         }
         scroll.addView(content, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
-        body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
+        if (ui.isCompactPhone) {
+            body.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        } else {
+            body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
+        }
         root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showHome()
