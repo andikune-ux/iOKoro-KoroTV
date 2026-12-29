@@ -8,6 +8,9 @@ import com.google.android.exoplayer2.SimpleExoPlayer
 import com.google.android.exoplayer2.C
 import com.google.android.exoplayer2.Player
 import com.google.android.exoplayer2.PlaybackException
+import com.google.android.exoplayer2.upstream.DefaultDataSource
+import com.google.android.exoplayer2.upstream.DefaultHttpDataSource
+import com.google.android.exoplayer2.source.DefaultMediaSourceFactory
 
 /** ExoPlayer 2.19.1 engine. Loaded only on API 16 and newer. */
 class ExoPlayerEngine(context: Context) : PlaybackEngine {
@@ -15,7 +18,15 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
     private var completionListener: (() -> Unit)? = null
     private var errorListener: ((String) -> Unit)? = null
     private var statusListener: ((String?) -> Unit)? = null
-    private var player: ExoPlayer = SimpleExoPlayer.Builder(appContext).build().also { exoPlayer ->
+    private val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+        .setUserAgent(USER_AGENT)
+        .setConnectTimeoutMs(20_000)
+        .setReadTimeoutMs(35_000)
+        .setAllowCrossProtocolRedirects(true)
+    private val mediaDataSourceFactory = DefaultDataSource.Factory(appContext, httpDataSourceFactory)
+    private var player: ExoPlayer = SimpleExoPlayer.Builder(appContext)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(mediaDataSourceFactory))
+        .build().also { exoPlayer ->
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
@@ -25,7 +36,9 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
                 }
             }
             override fun onPlayerError(error: PlaybackException) {
-                errorListener?.invoke(error.message ?: "Pemutaran stream gagal.")
+                val cause = error.cause?.message
+                val detail = error.message ?: error.errorCodeName
+                errorListener?.invoke(if (!cause.isNullOrBlank()) "$detail ($cause)" else detail)
             }
         })
     }
@@ -53,5 +66,10 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
     override fun seekTo(positionMs: Long) {
         val duration = durationMs()
         player.seekTo(if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L))
+    }
+
+    companion object {
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
     }
 }
