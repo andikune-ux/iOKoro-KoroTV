@@ -33,6 +33,7 @@ class PersistentPlayerPanel(
     private lateinit var placeholder: TextView
     private val handler = Handler(Looper.getMainLooper())
     private var released = false
+    private var playbackErrorHandler: ((String) -> Unit)? = null
 
     var onPrevious: (() -> Unit)? = null
     var onNext: (() -> Unit)? = null
@@ -156,8 +157,9 @@ class PersistentPlayerPanel(
         playback.setOnErrorListener { message ->
             post {
                 if (!released) {
-                    statusLabel.text = message
-                    placeholder.visibility = View.VISIBLE
+                    val retry = playbackErrorHandler
+                    playbackErrorHandler = null
+                    if (retry != null) retry(message) else showError(message)
                 }
             }
         }
@@ -194,12 +196,32 @@ class PersistentPlayerPanel(
             setOnClickListener { action() }
         }
 
-    fun play(url: String, title: String, channel: String) {
+    fun showLoading(title: String, channel: String, message: String = "MENGAMBIL STREAM VIDEO…") {
         titleLabel.text = title
         channelLabel.text = channel
-        statusLabel.text = "MENYIAPKAN VIDEO…"
+        statusLabel.text = message
+        placeholder.text = "VIDEO KARAOKE\\n\\n$message"
         placeholder.alpha = 1f
         placeholder.visibility = View.VISIBLE
+    }
+
+    fun showError(message: String) {
+        playbackErrorHandler = null
+        statusLabel.text = "VIDEO GAGAL DIPUTAR"
+        placeholder.text = "VIDEO GAGAL DIPUTAR\\n\\n$message"
+        placeholder.alpha = 1f
+        placeholder.visibility = View.VISIBLE
+        updatePlayButton()
+    }
+
+    fun play(
+        url: String,
+        title: String,
+        channel: String,
+        onPlaybackError: ((String) -> Unit)? = null
+    ) {
+        showLoading(title, channel, "MENYIAPKAN PEMUTARAN…")
+        playbackErrorHandler = onPlaybackError
         playback.play(url)
         updatePlayButton()
     }
