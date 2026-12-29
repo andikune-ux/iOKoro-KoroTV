@@ -1,9 +1,10 @@
 package dev.andikune.iokorokorotv.youtube
 
-import java.net.HttpURLConnection
 import android.os.Build
-import java.net.URL
-import java.io.ByteArrayOutputStream
+import okhttp3.OkHttpClient
+import okhttp3.Request as OkHttpRequest
+import okhttp3.RequestBody
+import java.util.concurrent.TimeUnit
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.VideoStream
@@ -40,49 +41,38 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     @Volatile private var initialized = false
     private val searchCache = LinkedHashMap<String, Pair<Long, List<KaraokeSearchResult>>>()
+    private val streamCache = LinkedHashMap<String, Pair<Long, ResolvedKaraokeStream>>()
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(35, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
     @Volatile private var searchTask: Future<*>? = null
 
     @Synchronized
     private fun initializeExtractor() {
         if (initialized) return
+        // Same downloader pattern as NSiO/iOMus: OkHttp preserves request headers,
+        // redirects and POST bodies required by newer YouTube extractor clients.
         val downloader = object : Downloader() {
             override fun execute(request: ExtractorRequest): Response {
-                val connection = (URL(request.url()).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 20_000
-                    readTimeout = 35_000
-                    instanceFollowRedirects = true
-                    requestMethod = request.httpMethod()
-                    setRequestProperty("User-Agent", USER_AGENT)
-                    request.headers().forEach { (name, values) ->
-                        values.forEach { value -> addRequestProperty(name, value) }
-                    }
+                val body = request.dataToSend()?.let { RequestBody.create(null, it) }
+                val builder = OkHttpRequest.Builder()
+                    .url(request.url())
+                    .method(request.httpMethod(), body)
+                    .header("User-Agent", USER_AGENT)
+                request.headers().forEach { (name, values) ->
+                    builder.removeHeader(name)
+                    values.forEach { value -> builder.addHeader(name, value) }
                 }
-                try {
-                    val body = request.dataToSend()
-                    if (body != null) {
-                        connection.doOutput = true
-                        connection.outputStream.use { it.write(body) }
-                    }
-                    val status = connection.responseCode
-                    val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                    val responseBody = stream?.use { input ->
-                        val output = ByteArrayOutputStream()
-                        input.copyTo(output)
-                        output.toString("UTF-8")
-                    }.orEmpty()
-                    val responseHeaders = LinkedHashMap<String, List<String>>()
-                    connection.headerFields.forEach { (name, values) ->
-                        if (name != null && values != null) responseHeaders[name] = values
-                    }
+                httpClient.newCall(builder.build()).execute().use { response ->
                     return Response(
-                        status,
-                        connection.responseMessage.orEmpty(),
-                        responseHeaders,
-                        responseBody,
-                        connection.url.toString()
+                        response.code,
+                        response.message,
+                        response.headers.toMultimap(),
+                        response.body?.string().orEmpty(),
+                        response.request.url.toString()
                     )
-                } finally {
-                    connection.disconnect()
                 }
             }
         }
@@ -161,8 +151,20 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
         }
     }
 
+    @Synchronized
+    override fun invalidate(sourceUrl: String) {
+        streamCache.remove(sourceUrl)
+    }
+
     fun resolve(sourceUrl: String, callback: (Result<ResolvedKaraokeStream>) -> Unit) {
         executor.execute {
+            val cached = synchronized(this) {
+                streamCache[sourceUrl]?.takeIf { System.currentTimeMillis() - it.first < STREAM_CACHE_TTL_MS }?.second
+            }
+            if (cached != null) {
+                callback(Result.success(cached))
+                return@execute
+            }
             val result = runCatching {
                 initializeExtractor()
                 val info = StreamInfo.getInfo(sourceUrl)
@@ -238,28 +240,63 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 } else null
 
                 val useSeparateTracks = separateVideo != null && separateAudio != null
-                val selectedVideo: Stream = (if (useSeparateTracks) separateVideo else muxedStream)
-                    ?: throw IllegalStateException(
-                        if (Build.VERSION.SDK_INT < 16)
-                            "Perangkat Android 14–15 memerlukan stream progressive dengan audio gabungan."
-                        else
-                            "NewPipe tidak menyediakan track video yang dapat diputar untuk video ini."
-                    )
+                val selectedVideo: Stream? = if (useSeparateTracks) separateVideo else muxedStream
                 val selectedAudio: Stream? = if (useSeparateTracks) separateAudio else null
-                val videoManifest = dashManifestFor(selectedVideo)
-                val audioManifest = selectedAudio?.let { dashManifestFor(it) }
-
-                ResolvedKaraokeStream(
-                    streamUrl = selectedVideo.content,
-                    audioStreamUrl = selectedAudio?.content,
-                    videoMimeType = mimeFor(selectedVideo, videoManifest),
-                    audioMimeType = selectedAudio?.let { mimeFor(it, audioManifest) },
-                    videoDashManifest = videoManifest,
-                    audioDashManifest = audioManifest,
-                    title = info.name,
-                    channelName = info.uploaderName,
-                    durationSeconds = info.duration.coerceAtLeast(0L)
-                )
+                val resolved = if (selectedVideo != null) {
+                    val videoManifest = dashManifestFor(selectedVideo)
+                    val audioManifest = selectedAudio?.let { dashManifestFor(it) }
+                    ResolvedKaraokeStream(
+                        streamUrl = selectedVideo.content,
+                        audioStreamUrl = selectedAudio?.content,
+                        videoMimeType = mimeFor(selectedVideo, videoManifest),
+                        audioMimeType = selectedAudio?.let { mimeFor(it, audioManifest) },
+                        videoDashManifest = videoManifest,
+                        audioDashManifest = audioManifest,
+                        title = info.name,
+                        channelName = info.uploaderName,
+                        durationSeconds = info.duration.coerceAtLeast(0L)
+                    )
+                } else if (Build.VERSION.SDK_INT >= 16 &&
+                    info.dashMpdUrl.startsWith("https://", true)) {
+                    ResolvedKaraokeStream(
+                        streamUrl = info.dashMpdUrl,
+                        videoMimeType = "application/dash+xml",
+                        title = info.name,
+                        channelName = info.uploaderName,
+                        durationSeconds = info.duration.coerceAtLeast(0L)
+                    )
+                } else if (Build.VERSION.SDK_INT >= 16 &&
+                    info.hlsUrl.startsWith("https://", true)) {
+                    ResolvedKaraokeStream(
+                        streamUrl = info.hlsUrl,
+                        videoMimeType = "application/x-mpegURL",
+                        title = info.name,
+                        channelName = info.uploaderName,
+                        durationSeconds = info.duration.coerceAtLeast(0L)
+                    )
+                } else {
+                    val extractionDetails = info.errors.take(3).joinToString(" | ") {
+                        "${it.javaClass.simpleName}: ${it.message.orEmpty()}".take(180)
+                    }
+                    throw IllegalStateException(
+                        buildString {
+                            append(
+                                if (Build.VERSION.SDK_INT < 16)
+                                    "Perangkat Android 14–15 memerlukan stream progressive dengan audio gabungan."
+                                else
+                                    "NewPipe tidak menemukan stream video, audio, DASH, atau HLS yang dapat diputar."
+                            )
+                            if (extractionDetails.isNotBlank()) append(" Detail ekstraksi: ").append(extractionDetails)
+                        }
+                    )
+                }
+                synchronized(this) {
+                    streamCache[sourceUrl] = System.currentTimeMillis() to resolved
+                    if (streamCache.size > MAX_CACHED_STREAMS) {
+                        streamCache.remove(streamCache.entries.minByOrNull { it.value.first }?.key)
+                    }
+                }
+                resolved
             }
             callback(result)
         }
@@ -277,7 +314,9 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
 
     companion object {
         private const val SEARCH_CACHE_TTL_MS = 5 * 60 * 1000L
+        private const val STREAM_CACHE_TTL_MS = 150 * 1000L
         private const val MAX_CACHED_QUERIES = 30
+        private const val MAX_CACHED_STREAMS = 24
         private const val MAX_PAGES_PER_QUERY = 2
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
