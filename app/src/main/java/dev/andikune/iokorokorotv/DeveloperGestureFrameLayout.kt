@@ -31,9 +31,12 @@ class DeveloperGestureFrameLayout(
                 if (abs(next - currentScale) >= 0.002f) {
                     currentScale = next
                     applyScale()
-                    onScaleChanged(currentScale)
                 }
                 return true
+            }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                onScaleChanged(currentScale)
             }
         }
     )
