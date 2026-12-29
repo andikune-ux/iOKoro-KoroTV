@@ -28,7 +28,7 @@ object KoroTheme {
 object KoroMotion {
     private val easing = DecelerateInterpolator()
 
-    fun animateIn(view: View, delayMs: Long = 0L, distancePx: Float = 14f) {
+    fun animateIn(view: View, delayMs: Long = 0L, distancePx: Float = 14f, durationMs: Long = 280L) {
         view.alpha = 0f
         view.translationY = distancePx
         view.scaleX = 0.985f
@@ -40,18 +40,18 @@ object KoroMotion {
                 .scaleX(1f)
                 .scaleY(1f)
                 .setStartDelay(delayMs)
-                .setDuration(280L)
+                .setDuration(durationMs)
                 .setInterpolator(easing)
                 .start()
         }
     }
 
-    fun bindFocus(view: View, focusedScale: Float = 1.035f) {
+    fun bindFocus(view: View, focusedScale: Float = 1.035f, durationMs: Long = 155L) {
         view.setOnFocusChangeListener { target, hasFocus ->
             target.animate()
                 .scaleX(if (hasFocus) focusedScale else 1f)
                 .scaleY(if (hasFocus) focusedScale else 1f)
-                .setDuration(if (hasFocus) 155L else 190L)
+                .setDuration(if (hasFocus) durationMs else durationMs + 35L)
                 .setInterpolator(easing)
                 .start()
         }
