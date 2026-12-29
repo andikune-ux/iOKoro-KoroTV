@@ -64,9 +64,9 @@ class PersistentPlayerPanel(
     }
 
     init {
-        orientation = if (ui.isCompactPhone) HORIZONTAL else VERTICAL
+        orientation = VERTICAL
         gravity = Gravity.TOP
-        if (ui.isCompactPhone) setPadding(ui.gap(4), ui.gap(4), ui.gap(4), ui.gap(4)) else setPadding(ui.gap(12), ui.gap(14), ui.gap(12), ui.gap(12))
+        if (ui.isCompactPhone) setPadding(ui.gap(2), ui.gap(2), ui.gap(2), ui.gap(2)) else setPadding(ui.gap(12), ui.gap(14), ui.gap(12), ui.gap(12))
         setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             intArrayOf(KoroTheme.header, KoroTheme.surface)
@@ -98,8 +98,7 @@ class PersistentPlayerPanel(
             setBackgroundColor(0xFF090B11.toInt())
         }
         videoFrame.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
-        if (ui.isCompactPhone) addView(videoFrame, LayoutParams(0, ui.compactPlayerVideoHeight, 0.42f))
-        else addView(videoFrame, LayoutParams(-1, -2))
+        addView(videoFrame, LayoutParams(-1, -2))
         playback.attach(surface)
 
         val detailsPanel = LinearLayout(context).apply {
@@ -108,20 +107,14 @@ class PersistentPlayerPanel(
             if (ui.isCompactPhone) setPadding(ui.gap(7), 0, ui.gap(3), 0)
         }
 
-        detailsPanel.addView(TextView(context).apply {
-            text = "PEMUTAR iOKORO"
-            textSize = ui.sp(if (ui.isCompactPhone) 9f else 12f)
-            setTextColor(KoroTheme.accent)
-            typeface = Typeface.DEFAULT_BOLD
-            maxLines = 1
-        }, LayoutParams(-1, ui.dp(if (ui.isCompactPhone) 16 else 28)))
+        if (!ui.isCompactPhone) detailsPanel.addView(TextView(context).apply {\n            text = "PEMUTAR iOKORO"\n            textSize = ui.sp(12f)\n            setTextColor(KoroTheme.accent)\n            typeface = Typeface.DEFAULT_BOLD\n            maxLines = 1\n        }, LayoutParams(-1, ui.dp(28)))
 
         titleLabel.text = "Belum ada lagu diputar"
-        titleLabel.textSize = ui.sp(if (ui.isCompactPhone) 12f else 16f)
+        titleLabel.textSize = ui.sp(if (ui.isCompactPhone) 10f else 16f)
         titleLabel.maxLines = if (ui.isCompactPhone) 1 else 2
         titleLabel.setTextColor(KoroTheme.textPrimary)
         titleLabel.typeface = Typeface.DEFAULT_BOLD
-        titleLabel.setPadding(0, if (ui.isCompactPhone) ui.gap(2) else ui.gap(12), 0, if (ui.isCompactPhone) ui.gap(1) else ui.gap(4))
+        titleLabel.setPadding(0, if (ui.isCompactPhone) 0 else ui.gap(12), 0, if (ui.isCompactPhone) 0 else ui.gap(4))
         detailsPanel.addView(titleLabel, LayoutParams(-1, -2))
 
         channelLabel.text = "Player akan tetap berada di sini"
@@ -143,7 +136,7 @@ class PersistentPlayerPanel(
             gravity = Gravity.CENTER
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
+        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 28 else 46), 1f))
         playButton = makeButton(if (ui.isCompactPhone) "▶" else "▶  PUTAR") {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             updatePlayButton()
@@ -152,7 +145,7 @@ class PersistentPlayerPanel(
             leftMargin = ui.gap(5); rightMargin = ui.gap(5)
         })
         controls.addView(makeButton(if (ui.isCompactPhone) "›" else "⏭") { onNext?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
-        detailsPanel.addView(controls, LayoutParams(-1, ui.touchHeight(if (ui.isCompactPhone) 42 else 50)))
+        detailsPanel.addView(controls, LayoutParams(-1, ui.touchHeight(if (ui.isCompactPhone) 28 else 50)))
         if (ui.isCompactPhone) addView(detailsPanel, LayoutParams(0, -1, 0.58f))
         else addView(detailsPanel, LayoutParams(-1, -2))
 
@@ -190,7 +183,7 @@ class PersistentPlayerPanel(
             isFocusableInTouchMode = true
             isClickable = true
             minWidth = ui.dp(42)
-            minHeight = ui.touchHeight(44)
+            minHeight = ui.touchHeight(if (ui.isCompactPhone) 28 else 44)
             textSize = ui.sp(12f)
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
