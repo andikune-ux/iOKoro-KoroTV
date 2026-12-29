@@ -854,7 +854,7 @@ class MainActivity : Activity() {
                                 playResolvedStream(item, freshStream, requestId, 1)
                             }.onFailure { error ->
                                 playerPanel.showError(
-                                    "Stream gagal diperbarui: \${error.message ?: playbackError}"
+                                    "Stream gagal diperbarui: ${error.message ?: playbackError}"
                                 )
                             }
                         }
