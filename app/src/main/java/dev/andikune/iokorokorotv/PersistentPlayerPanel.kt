@@ -145,7 +145,7 @@ class PersistentPlayerPanel(
             gravity = Gravity.CENTER
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
+        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(46), 1f))
         playButton = makeButton(if (ui.isCompactPhone) "▶" else "▶  PUTAR") {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             updatePlayButton()
@@ -154,7 +154,7 @@ class PersistentPlayerPanel(
             leftMargin = ui.gap(5); rightMargin = ui.gap(5)
         })
         controls.addView(makeButton(if (ui.isCompactPhone) "›" else "⏭") { onNext?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
-        detailsPanel.addView(controls, LayoutParams(-1, ui.touchHeight(if (ui.isCompactPhone) 40 else 50)))
+        detailsPanel.addView(controls, LayoutParams(-1, if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(50)))
         if (ui.isCompactPhone) {
             // Keep the video at the left; put title and controls over its lower edge.
             videoFrame.addView(detailsPanel, FrameLayout.LayoutParams(
@@ -198,7 +198,7 @@ class PersistentPlayerPanel(
             isFocusableInTouchMode = true
             isClickable = true
             minWidth = ui.dp(42)
-            minHeight = ui.touchHeight(if (ui.isCompactPhone) 28 else 44)
+            minHeight = if (ui.isCompactPhone) ui.dp(36).coerceAtLeast(32) else ui.touchHeight(44)
             textSize = ui.sp(12f)
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(android.graphics.drawable.StateListDrawable().apply {
