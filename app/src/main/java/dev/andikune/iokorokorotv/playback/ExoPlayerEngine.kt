@@ -12,7 +12,6 @@ import com.google.android.exoplayer2.upstream.DefaultDataSource
 import com.google.android.exoplayer2.upstream.DefaultHttpDataSource
 import com.google.android.exoplayer2.source.DefaultMediaSourceFactory
 import com.google.android.exoplayer2.source.MergingMediaSource
-import com.google.android.exoplayer2.source.ProgressiveMediaSource
 
 /** ExoPlayer 2.19.1 engine. Loaded only on API 16 and newer. */
 class ExoPlayerEngine(context: Context) : PlaybackEngine {
@@ -51,13 +50,19 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
 
     override fun playUrl(url: String) = playUrls(url, null)
 
-    override fun playUrls(videoUrl: String, audioUrl: String?) {
+    override fun playUrls(videoUrl: String, audioUrl: String?, videoMimeType: String?, audioMimeType: String?) {
+        fun mediaItem(url: String, mimeType: String?): MediaItem {
+            val builder = MediaItem.Builder().setUri(url)
+            if (!mimeType.isNullOrBlank()) builder.setMimeType(mimeType)
+            return builder.build()
+        }
         if (audioUrl.isNullOrBlank()) {
-            player.setMediaItem(MediaItem.fromUri(videoUrl))
+            player.setMediaSource(DefaultMediaSourceFactory(mediaDataSourceFactory)
+                .createMediaSource(mediaItem(videoUrl, videoMimeType)))
         } else {
-            val factory = ProgressiveMediaSource.Factory(mediaDataSourceFactory)
-            val videoSource = factory.createMediaSource(MediaItem.fromUri(videoUrl))
-            val audioSource = factory.createMediaSource(MediaItem.fromUri(audioUrl))
+            val factory = DefaultMediaSourceFactory(mediaDataSourceFactory)
+            val videoSource = factory.createMediaSource(mediaItem(videoUrl, videoMimeType))
+            val audioSource = factory.createMediaSource(mediaItem(audioUrl, audioMimeType))
             player.setMediaSource(MergingMediaSource(videoSource, audioSource))
         }
         player.prepare()
