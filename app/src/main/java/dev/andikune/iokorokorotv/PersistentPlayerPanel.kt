@@ -66,7 +66,7 @@ class PersistentPlayerPanel(
     init {
         orientation = if (ui.isCompactPhone) HORIZONTAL else VERTICAL
         gravity = Gravity.TOP
-        setPadding(ui.gap(12), ui.gap(14), ui.gap(12), ui.gap(12))
+        if (ui.isCompactPhone) setPadding(ui.gap(4), ui.gap(4), ui.gap(4), ui.gap(4)) else setPadding(ui.gap(12), ui.gap(14), ui.gap(12), ui.gap(12))
         setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             intArrayOf(KoroTheme.header, KoroTheme.surface)
@@ -116,19 +116,21 @@ class PersistentPlayerPanel(
         }
 
         titleLabel.text = "Belum ada lagu diputar"
-        titleLabel.textSize = ui.sp(16f)
-        titleLabel.maxLines = 2
+        titleLabel.textSize = ui.sp(if (ui.isCompactPhone) 12f else 16f)
+        titleLabel.maxLines = if (ui.isCompactPhone) 1 else 2
         titleLabel.setTextColor(KoroTheme.textPrimary)
         titleLabel.typeface = Typeface.DEFAULT_BOLD
         titleLabel.setPadding(0, ui.gap(12), 0, ui.gap(4))
         detailsPanel.addView(titleLabel, LayoutParams(-1, -2))
 
         channelLabel.text = "Player akan tetap berada di sini"
+        if (ui.isCompactPhone) channelLabel.visibility = View.GONE
         channelLabel.textSize = ui.sp(11f)
         channelLabel.setTextColor(KoroTheme.textSecondary)
         detailsPanel.addView(channelLabel, LayoutParams(-1, -2))
 
         statusLabel.text = "SIAP"
+        if (ui.isCompactPhone) statusLabel.visibility = View.GONE
         statusLabel.textSize = ui.sp(10f)
         statusLabel.setTextColor(KoroTheme.accent)
         statusLabel.typeface = Typeface.DEFAULT_BOLD
