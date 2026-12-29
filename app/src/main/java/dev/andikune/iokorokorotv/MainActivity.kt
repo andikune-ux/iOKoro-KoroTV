@@ -863,7 +863,7 @@ class MainActivity : Activity() {
             }
         } else null
 
-        playerPanel.play(stream.streamUrl, stream.title, stream.channelName, retryHandler, stream.audioStreamUrl)
+        playerPanel.play(stream.streamUrl, stream.title, stream.channelName, retryHandler, stream.audioStreamUrl, stream.videoMimeType, stream.audioMimeType)
     }
 
     private fun playQueueItem(items: List<QueueItem>, index: Int) {
