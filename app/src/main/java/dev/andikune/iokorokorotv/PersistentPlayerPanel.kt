@@ -63,6 +63,7 @@ class PersistentPlayerPanel(
 
     var onPrevious: (() -> Unit)? = null
     var onNext: (() -> Unit)? = null
+    var onPlaybackCompleted: (() -> Unit)? = null
     var onQueueItemSelected: ((QueueItem) -> Unit)? = null
 
     private val ticker = object : Runnable {
@@ -259,7 +260,7 @@ class PersistentPlayerPanel(
             post {
                 if (!released) {
                     keepScreenOn = false
-                    onNext?.invoke()
+                    onPlaybackCompleted?.invoke()
                 }
             }
         }
