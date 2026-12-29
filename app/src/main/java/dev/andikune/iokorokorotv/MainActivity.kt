@@ -594,9 +594,9 @@ class MainActivity : Activity() {
     private fun showHome() {
         activeSection = 0
         content.removeAllViews()
+        addSearchPanel(0)
         addRecommendationsSection()
         loadRecommendations()
-        addSearchPanel(0)
         val queue = database.getQueue()
         playerPanel.setUpcomingQueue(queue)
         val favorites = database.getFavorites()
@@ -622,9 +622,6 @@ class MainActivity : Activity() {
             setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
         panel.addView(label("Cari lagu", if (ui.isCompactPhone) 13 else 17, KoroTheme.textPrimary, true))
-        if (!ui.isCompactPhone) panel.addView(label("Judul lagu atau penyanyi • karaoke, instrumental, minus one", 12, KoroTheme.textSecondary, false).apply {
-            setPadding(0, ui.dp(3), 0, ui.dp(10))
-        })
         val input = EditText(this).apply {
             hint = "Ketik judul lagu atau penyanyi"
             inputType = InputType.TYPE_CLASS_TEXT
