@@ -56,8 +56,8 @@ class ResponsiveUi(activity: Activity, userScale: Float = DEFAULT_SCALE) {
         const val MIN_SCALE = 0.75f
         const val MAX_SCALE = 1.35f
         const val SCALE_STEP = 0.05f
-        const val TV_PLAYER_WEIGHT = 0.90f
-        const val TV_CONTENT_WEIGHT = 1.10f
+        const val TV_PLAYER_WEIGHT = 0.45f
+        const val TV_CONTENT_WEIGHT = 0.55f
 
         fun normalizeScale(value: Float): Float =
             (value.takeIf { it.isFinite() } ?: DEFAULT_SCALE).coerceIn(MIN_SCALE, MAX_SCALE)
