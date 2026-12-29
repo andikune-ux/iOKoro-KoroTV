@@ -99,7 +99,7 @@ class PlayerActivity : Activity() {
 
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(28), ui.dp(20), ui.dp(28), ui.dp(20))
+            setPadding(ui.gap(28), ui.gap(20), ui.gap(28), ui.gap(20))
             setBackgroundColor(0xE610121B.toInt())
         }
         overlay.addView(TextView(this).apply {
@@ -107,7 +107,7 @@ class PlayerActivity : Activity() {
             textSize = ui.sp(10f)
             setTextColor(Color.rgb(196, 170, 255))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, ui.dp(5))
+            setPadding(0, 0, 0, ui.gap(5))
         })
         titleLabel = TextView(this).apply {
             text = intent.getStringExtra(EXTRA_TITLE) ?: "iOKoro-KoroTV"
@@ -121,7 +121,7 @@ class PlayerActivity : Activity() {
             text = intent.getStringExtra(EXTRA_CHANNEL).orEmpty()
             textSize = ui.sp(12f)
             setTextColor(KoroTheme.textSecondary)
-            setPadding(0, ui.dp(3), 0, ui.dp(6))
+            setPadding(0, ui.gap(3), 0, ui.gap(6))
         })
         timeLabel = TextView(this).apply {
             text = "00:00 / 00:00"
@@ -135,7 +135,7 @@ class PlayerActivity : Activity() {
             textSize = ui.sp(10f)
             setTextColor(Color.rgb(196, 170, 255))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(0, ui.dp(8), 0, ui.dp(2))
+            setPadding(0, ui.gap(8), 0, ui.gap(2))
         }
         overlay.addView(queueStatusLabel)
         progress = SeekBar(this).apply {
@@ -251,8 +251,8 @@ class PlayerActivity : Activity() {
 
     private fun actionLayoutParams(): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(-2, ui.touchHeight(50)).apply {
-            leftMargin = ui.dp(4)
-            rightMargin = ui.dp(4)
+            leftMargin = ui.gap(4)
+            rightMargin = ui.gap(4)
         }
 
     private fun action(text: String, click: () -> Unit): TextView =
@@ -260,7 +260,7 @@ class PlayerActivity : Activity() {
             this.text = text
             textSize = ui.sp(13f)
             setTextColor(Color.WHITE)
-            setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(14))
+            setPadding(ui.gap(20), ui.gap(14), ui.gap(20), ui.gap(14))
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
