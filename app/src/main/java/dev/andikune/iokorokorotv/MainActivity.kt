@@ -485,7 +485,7 @@ class MainActivity : Activity() {
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
         if (ui.isCompactPhone) {
-            body.addView(playerPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(86)))
+            body.addView(playerPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.compactPlayerDockHeight))
         } else {
             body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
         }
@@ -539,7 +539,7 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.gap(34), ui.gap(28), ui.gap(34), ui.gap(28))
+            setPadding(ui.gap(if (ui.isCompactPhone) 18 else 34), ui.gap(if (ui.isCompactPhone) 18 else 28), ui.gap(if (ui.isCompactPhone) 18 else 34), ui.gap(if (ui.isCompactPhone) 18 else 28))
             setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(91, 54, 174), Color.rgb(27, 116, 166))).apply { cornerRadius = ui.dp(26).toFloat() })
         }
         hero.addView(label("iOKORO • KARAOKE ENTERTAINMENT", 12, Color.rgb(224, 210, 255), true))
@@ -784,14 +784,15 @@ class MainActivity : Activity() {
         }
         card.addView(matchLabel, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(7) })
         card.addView(label(item.channelName, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(10)) })
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val playAction = actionButton("PUTAR") { resolveAndPlay(item) }.apply { minWidth = 96 }
-        actions.addView(playAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
+        val actions = LinearLayout(this).apply {
+            orientation = if (ui.isCompactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+        val playAction = actionButton("PUTAR") { resolveAndPlay(item) }
         val queueAction = actionButton("ANTRIKAN") {
             database.addToQueue(item.videoId, item.title, item.channelName)
             toast("Ditambahkan ke antrian")
-        }.apply { minWidth = 112 }
-        actions.addView(queueAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
+        }
         val favoriteButton = actionButton(if (database.isFavorite(item.videoId)) "★ FAVORIT" else "♡ FAVORIT") { }
         favoriteButton.setOnClickListener {
             if (database.isFavorite(item.videoId)) {
@@ -804,15 +805,22 @@ class MainActivity : Activity() {
                 toast("Disimpan ke favorit")
             }
         }
-        favoriteButton.minWidth = 112
-        actions.addView(favoriteButton, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
-        val actionsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        if (ui.isCompactPhone) {
+            val primaryActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            primaryActions.addView(playAction, LinearLayout.LayoutParams(0, ui.touchHeight(44), 1f))
+            primaryActions.addView(queueAction, LinearLayout.LayoutParams(0, ui.touchHeight(44), 1f).apply { leftMargin = ui.gap(7) })
+            actions.addView(primaryActions, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            actions.addView(favoriteButton, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(44).also { })
+                .also { (it.layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.gap(6) }
+        } else {
+            playAction.minWidth = ui.dp(96)
+            queueAction.minWidth = ui.dp(112)
+            favoriteButton.minWidth = ui.dp(112)
+            actions.addView(playAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
+            actions.addView(queueAction, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.gap(6) })
+            actions.addView(favoriteButton, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.gap(6) })
         }
-        actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
-        keepFocusedChildVisible(actionsScroll, actions)
-        card.addView(actionsScroll, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
+        card.addView(actions, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.gap(12))
         parent.addView(card, lp)
