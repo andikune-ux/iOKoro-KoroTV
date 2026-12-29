@@ -509,6 +509,15 @@ class MainActivity : Activity() {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             setPadding(if (ui.isCompactPhone) ui.gap(7) else ui.gap(14), if (ui.isCompactPhone) ui.gap(7) else ui.gap(14), if (ui.isCompactPhone) ui.gap(7) else ui.gap(14), if (ui.isCompactPhone) ui.gap(12) else ui.gap(24))
         }
+        content.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+            override fun onChildViewAdded(parent: View?, child: View?) {
+                if (child != null && isCopyTextEnabled()) {
+                    applyDeveloperTextSelection(child, true)
+                }
+            }
+
+            override fun onChildViewRemoved(parent: View?, child: View?) = Unit
+        })
         scroll.addView(content, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
         root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
