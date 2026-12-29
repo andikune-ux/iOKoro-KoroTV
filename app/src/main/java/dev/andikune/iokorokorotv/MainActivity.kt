@@ -523,6 +523,11 @@ class MainActivity : Activity() {
         playerPanel = PersistentPlayerPanel(this, ui)
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
+        playerPanel.onQueueItemSelected = { selected ->
+            val queuedItems = database.getQueue()
+            val selectedIndex = queuedItems.indexOfFirst { it.videoId == selected.videoId }
+            if (selectedIndex >= 0) playQueueItem(queuedItems, selectedIndex)
+        }
         body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
 
         val scroll = ScrollView(this).apply {
