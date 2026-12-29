@@ -436,11 +436,29 @@ class MainActivity : Activity() {
             setPadding(ui.gap(14), ui.gap(8), ui.gap(14), ui.gap(8))
             setBackgroundColor(KoroTheme.header)
         }
-        val brand = label(if (ui.isCompactPhone) "iO" else "iOKORO", if (ui.isCompactPhone) 14 else 17, KoroTheme.textPrimary, true).apply {
-            isSingleLine = true
-            maxLines = 1
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val logo = TextView(this@MainActivity).apply {
+                text = "▶"
+                textSize = ui.sp(22f)
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.rgb(111, 73, 255), Color.rgb(226, 55, 205), Color.rgb(255, 153, 83))).apply {
+                    cornerRadius = ui.dp(15).toFloat()
+                })
+            }
+            addView(logo, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+            val brandText = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(label("iOKoro-KoroTV", if (ui.isCompactPhone) 12 else 18, KoroTheme.textPrimary, true))
+                addView(label("Karaoke & Media Player", 9, KoroTheme.textSecondary, false))
+            }
+            addView(brandText, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(9) })
         }
-        header.addView(brand, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 38 else 150), ui.dp(54)))
+        header.addView(brand, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 142 else 238), ui.dp(54)))
         val navScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isFillViewport = false
@@ -474,6 +492,15 @@ class MainActivity : Activity() {
         }
         navScroll.addView(navContainer)
         header.addView(navScroll, LinearLayout.LayoutParams(0, ui.dp(54), 1f))
+        val clock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(label(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()),
+                if (ui.isCompactPhone) 11 else 19, KoroTheme.textPrimary, true).apply { gravity = Gravity.CENTER })
+            addView(label(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date()),
+                8, KoroTheme.textSecondary, false).apply { gravity = Gravity.CENTER })
+        }
+        header.addView(clock, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 48 else 76), ui.dp(50)))
         settingsIcon = KoroGearIconView(this).apply {
             contentDescription = "Pengaturan"
             isFocusable = true
@@ -562,34 +589,9 @@ class MainActivity : Activity() {
     private fun showHome() {
         activeSection = 0
         content.removeAllViews()
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.gap(if (ui.isCompactPhone) 7 else 34), ui.gap(if (ui.isCompactPhone) 7 else 28), ui.gap(if (ui.isCompactPhone) 7 else 34), ui.gap(if (ui.isCompactPhone) 7 else 28))
-            setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(91, 54, 174), Color.rgb(27, 116, 166))).apply { cornerRadius = ui.dp(26).toFloat() })
-        }
-        if (!ui.isCompactPhone) hero.addView(label("iOKORO • KARAOKE ENTERTAINMENT", 12, Color.rgb(224, 210, 255), true))
-        hero.addView(label("Waktunya bernyanyi.", if (ui.isCompactPhone) 17 else 30, Color.WHITE, true))
-        hero.addView(label("Temukan lagu favorit dan nikmati karaoke.", if (ui.isCompactPhone) 10 else 16, KoroTheme.textPrimary, false))
-        if (!ui.isCompactPhone) hero.addView(label("KARAOKE  •  INSTRUMENTAL  •  MINUS ONE", 12, Color.WHITE, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(10)) })
-        val heroActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        heroActions.addView(actionButton(if (ui.isCompactPhone) "⌕ CARI" else "⌕  Cari lagu") { focusSearchField() }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
-        heroActions.addView(actionButton(if (ui.isCompactPhone) "♫ ANTRI" else "♫  Buka antrean") { showSection(1) }.apply { setTextColor(Color.WHITE); setBackgroundDrawable(focusBackground(KoroTheme.accentPressed, 14)) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.dp(8) })
-        if (ui.isCompactPhone) {
-            val heroActionScroll = HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-                clipToPadding = false
-            }
-            heroActionScroll.addView(heroActions, FrameLayout.LayoutParams(-2, -2))
-            hero.addView(heroActionScroll, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        } else {
-            hero.addView(heroActions)
-        }
-        content.addView(hero, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        addSearchPanel(0)
         addRecommendationsSection()
         loadRecommendations()
+        addSearchPanel(0)
         val queue = database.getQueue()
         val favorites = database.getFavorites()
         val history = database.getHistory()
@@ -679,19 +681,30 @@ class MainActivity : Activity() {
     }
 
     private fun addRecommendationsSection() {
-        addSectionTitle("Rekomendasi video")
-        addSectionSubtitle("Thumbnail dan judul lagu karaoke pilihan")
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
+            setBackgroundDrawable(rounded(Color.rgb(239, 235, 255), 22))
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(label("★  Video Rekomendasi", if (ui.isCompactPhone) 13 else 18, Color.rgb(34, 29, 76), true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(label("LAGU PILIHAN  ›", 9, Color.rgb(93, 65, 174), true))
+        card.addView(heading, LinearLayout.LayoutParams(-1, ui.dp(38)))
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         recommendationContainer = container
         if (recommendationItems.isEmpty()) {
-            container.addView(label("Memuat rekomendasi karaoke…", 12, KoroTheme.textSecondary, false).apply {
+            container.addView(label("Memuat rekomendasi karaoke…", 12, Color.rgb(88, 82, 125), false).apply {
                 setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
-                setBackgroundDrawable(rounded(KoroTheme.surface, 14))
             })
         } else {
             renderRecommendations(container)
         }
-        content.addView(container, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        card.addView(container, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        content.addView(card, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         applyDeveloperTextSelection(container, isCopyTextEnabled())
     }
 
@@ -727,14 +740,14 @@ class MainActivity : Activity() {
                 isClickable = true
                 contentDescription = "Putar rekomendasi ${item.title}"
                 setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7))
-                setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
+                setBackgroundDrawable(focusBackground(Color.rgb(229, 224, 250), 14))
                 setOnClickListener { resolveAndPlay(item) }
             }
             KoroMotion.bindFocus(row, ui.focusScale, ui.focusDurationMs)
             KoroMotion.animateIn(row, recommendationItems.indexOf(item) * 42L, ui.px(8).toFloat(), ui.entranceDurationMs)
             val thumbnail = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundDrawable(rounded(KoroTheme.surfaceRaised, 9))
+                setBackgroundDrawable(rounded(Color.rgb(205, 195, 242), 11))
                 contentDescription = "Thumbnail ${item.title}"
             }
             row.addView(thumbnail, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 54 else 104), ui.dp(if (ui.isCompactPhone) 34 else 60)))
@@ -744,8 +757,8 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(ui.dp(10), 0, ui.dp(4), 0)
             }
-            details.addView(label(item.title, if (ui.isCompactPhone) 9 else 12, KoroTheme.textPrimary, true).apply { maxLines = 2 })
-            details.addView(label(item.channelName.ifBlank { "Karaoke" }, 10, KoroTheme.textSecondary, false).apply {
+            details.addView(label(item.title, if (ui.isCompactPhone) 9 else 13, Color.rgb(29, 27, 67), true).apply { maxLines = 2 })
+            details.addView(label(item.channelName.ifBlank { "Karaoke" }, 10, Color.rgb(88, 82, 125), false).apply {
                 maxLines = 1
                 setPadding(0, ui.dp(3), 0, 0)
             })
