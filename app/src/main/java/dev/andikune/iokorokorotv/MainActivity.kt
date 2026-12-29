@@ -801,8 +801,11 @@ class MainActivity : Activity() {
         recommendationListScroll.addView(container, ScrollView.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
+        // Tampilkan enam baris rekomendasi sekaligus; guliran tetap berada di dalam daftar.
+        val recommendationRowHeight = if (ui.isCompactPhone) 46 else 76
+        val recommendationRowGap = 5
         card.addView(recommendationListScroll, LinearLayout.LayoutParams.MATCH_PARENT,
-            ui.dp(if (ui.isCompactPhone) 220 else 360))
+            ui.dp((recommendationRowHeight + recommendationRowGap) * 6))
         recommendationListScroll.post { restoreRecommendationPosition() }
         content.addView(card, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         recommendationSectionCard = card
@@ -850,9 +853,15 @@ class MainActivity : Activity() {
             row.setOnFocusChangeListener { focusedView, hasFocus ->
                 if (hasFocus) {
                     focusedView.post {
-                        focusedView.requestRectangleOnScreen(
-                            android.graphics.Rect(0, 0, focusedView.width, focusedView.height), true
-                        )
+                        val scroll = recommendationScroll
+                        if (scroll != null && isDescendantOf(focusedView, scroll)) {
+                            val rect = android.graphics.Rect(0, 0, focusedView.width, focusedView.height)
+                            scroll.offsetDescendantRectToMyCoords(focusedView, rect)
+                            when {
+                                rect.top < scroll.scrollY -> scroll.smoothScrollTo(0, rect.top.coerceAtLeast(0))
+                                rect.bottom > scroll.scrollY + scroll.height -> scroll.smoothScrollTo(0, rect.bottom - scroll.height)
+                            }
+                        }
                     }
                 }
             }
