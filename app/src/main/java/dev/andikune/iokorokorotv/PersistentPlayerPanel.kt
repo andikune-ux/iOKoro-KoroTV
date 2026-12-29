@@ -197,8 +197,13 @@ class PersistentPlayerPanel(
         }
         controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, if (ui.isCompactPhone) ui.dp(30).coerceAtLeast(30) else ui.dp(38), 1f))
         playButton = makeButton(if (ui.isCompactPhone) "▶" else "▶  PUTAR") {
-            if (playback.isPlaying()) playback.pause() else playback.resume()
-            keepScreenOn = playback.isPlaying()
+            if (playback.isPlaying()) {
+                playback.pause()
+                keepScreenOn = false
+            } else {
+                keepScreenOn = true
+                playback.resume()
+            }
             updatePlayButton()
         }
         controls.addView(playButton, LayoutParams(0, if (ui.isCompactPhone) ui.dp(30).coerceAtLeast(30) else ui.dp(38), 1.5f).apply {
@@ -395,7 +400,6 @@ class PersistentPlayerPanel(
     fun isPlaying(): Boolean = playback.isPlaying()
 
     private fun updatePlayButton() {
-        keepScreenOn = playback.isPlaying()
         playButton.text = if (ui.isCompactPhone) { if (playback.isPlaying()) "Ⅱ" else "▶" } else if (playback.isPlaying()) "Ⅱ  JEDA" else "▶  PUTAR"
     }
 
