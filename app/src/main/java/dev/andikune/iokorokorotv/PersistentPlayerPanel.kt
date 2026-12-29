@@ -13,6 +13,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.andikune.iokorokorotv.data.QueueItem
 import dev.andikune.iokorokorotv.playback.PlaybackManager
 
 /**
