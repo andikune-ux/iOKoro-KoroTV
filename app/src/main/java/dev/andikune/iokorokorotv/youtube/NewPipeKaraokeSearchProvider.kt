@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.VideoStream
+import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request as ExtractorRequest
 import org.schabi.newpipe.extractor.downloader.Response
@@ -18,6 +19,7 @@ import java.util.Locale
 
 data class ResolvedKaraokeStream(
     val streamUrl: String,
+    val audioStreamUrl: String? = null,
     val title: String,
     val channelName: String,
     val durationSeconds: Long
@@ -158,50 +160,48 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 initializeExtractor()
                 val info = StreamInfo.getInfo(sourceUrl)
                 val maxPreferredHeight = if (Build.VERSION.SDK_INT < 16) 480 else 1080
-                val candidates = info.videoStreams.filter { stream ->
-                    stream.isUrl &&
-                        stream.content.startsWith("https://", true) &&
-                        !stream.isVideoOnly() &&
-                        // Keep the same muxed progressive format across API 14+.
-                        // HLS/DASH modules require API 16 and are intentionally excluded.
-                        stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
-                }
-                val stream = candidates.minWithOrNull(
-                    compareBy<VideoStream>(
-                        {
-                            when {
-                                it.height <= 0 -> Int.MAX_VALUE
-                                it.height <= maxPreferredHeight -> maxPreferredHeight - it.height
-                                else -> 1000 + it.height - maxPreferredHeight
-                            }
-                        },
-                        {
-                            val suffix = it.format?.suffix?.toLowerCase(Locale.ROOT)
-                            if (Build.VERSION.SDK_INT < 16) {
-                                when (suffix) {
-                                    "mp4" -> 0
-                                    "3gp" -> 1
-                                    "webm" -> 2
-                                    else -> 3
-                                }
-                            } else {
-                                when (suffix) {
-                                    "mp4" -> 0
-                                    "webm" -> 1
-                                    "3gp" -> 2
-                                    else -> 3
-                                }
-                            }
-                        },
-                        {
-                            if (it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP) 0 else 1
+                fun validProgressive(url: String, isUrl: Boolean, method: DeliveryMethod): Boolean =
+                    isUrl && url.startsWith("https://", true) && method == DeliveryMethod.PROGRESSIVE_HTTP
+
+                val muxedStream = info.videoStreams
+                    .filter { validProgressive(it.content, it.isUrl, it.deliveryMethod) && !it.isVideoOnly() }
+                    .minByOrNull { stream ->
+                        val height = stream.height
+                        when {
+                            height <= 0 -> Int.MAX_VALUE
+                            height <= maxPreferredHeight -> maxPreferredHeight - height
+                            else -> 1000 + height - maxPreferredHeight
                         }
+                    }
+
+                // API 16+ can synchronize separate progressive video-only and audio-only tracks.
+                // API 14–15 keeps the framework MediaPlayer path and therefore requires muxed media.
+                val separateVideo = if (Build.VERSION.SDK_INT >= 16) {
+                    info.videoStreams
+                        .filter { validProgressive(it.content, it.isUrl, it.deliveryMethod) && it.isVideoOnly() }
+                        .minByOrNull { stream ->
+                            val height = stream.height
+                            when {
+                                height <= 0 -> Int.MAX_VALUE
+                                height <= maxPreferredHeight -> maxPreferredHeight - height
+                                else -> 1000 + height - maxPreferredHeight
+                            }
+                        }
+                } else null
+                val separateAudio = if (separateVideo != null) {
+                    info.audioStreams
+                        .filter { validProgressive(it.content, it.isUrl, it.deliveryMethod) }
+                        .maxByOrNull { it.averageBitrate }
+                } else null
+
+                val selectedVideo = if (separateVideo != null && separateAudio != null) separateVideo else muxedStream
+                    ?: throw IllegalStateException(
+                        "Tidak ditemukan stream progressive yang kompatibel. Video ini mungkin hanya menyediakan format adaptif yang belum didukung perangkat."
                     )
-                ) ?: throw IllegalStateException(
-                    "Tidak ada stream video dengan audio gabungan yang dapat diputar."
-                )
+
                 ResolvedKaraokeStream(
-                    streamUrl = stream.content,
+                    streamUrl = selectedVideo.content,
+                    audioStreamUrl = if (separateVideo != null && separateAudio != null) separateAudio.content else null,
                     title = info.name,
                     channelName = info.uploaderName,
                     durationSeconds = info.duration.coerceAtLeast(0L)
