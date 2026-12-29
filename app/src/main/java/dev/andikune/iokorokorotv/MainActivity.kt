@@ -385,6 +385,64 @@ class MainActivity : Activity() {
         KoroMotion.animateIn(outer, 0L, 12f)
     }
 
+    private fun showVideoActionDialog(item: KaraokeSearchResult) {
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(18))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 20))
+        }
+        panel.addView(label("Pilih tindakan", if (ui.isCompactPhone) 15 else 19, KoroTheme.textPrimary, true))
+        panel.addView(label(item.title, if (ui.isCompactPhone) 11 else 13, KoroTheme.textSecondary, false).apply {
+            maxLines = 2
+            setPadding(0, ui.dp(6), 0, ui.dp(14))
+        })
+        val queueButton = popupActionButton("Tambahkan ke Antrian", true) {
+            dialog.dismiss()
+            val added = database.addToQueue(item.videoId, item.title, item.channelName)
+            playerPanel.setUpcomingQueue(database.getQueue())
+            if (activeSection == 1) showQueue()
+            toast(if (added) "Ditambahkan ke antrian" else "Video sudah ada di antrian")
+        }.apply {
+            isFocusableInTouchMode = true
+            contentDescription = "Tambahkan ke Antrian"
+        }
+        panel.addView(queueButton, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(if (ui.isCompactPhone) 44 else 50))
+        val playButton = popupActionButton("Putar Sekarang", false) {
+            dialog.dismiss()
+            playNow(item)
+        }.apply {
+            isFocusableInTouchMode = true
+            contentDescription = "Putar Sekarang"
+        }
+        panel.addView(playButton, LinearLayout.LayoutParams.MATCH_PARENT, ui.touchHeight(if (ui.isCompactPhone) 44 else 50).also { })
+        (playButton.layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(9)
+        dialog.setContentView(panel)
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(460)),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            queueButton.requestFocus()
+        }
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(460)),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        queueButton.requestFocus()
+    }
+
+    private fun playNow(item: KaraokeSearchResult) {
+        database.removeFromQueueByVideoId(item.videoId)
+        playerPanel.setUpcomingQueue(database.getQueue())
+        activeQueue = emptyList()
+        activeQueueIndex = -1
+        resolveAndPlay(item)
+    }
+
     private fun popupActionButton(title: String, primary: Boolean, action: () -> Unit): Button {
         return Button(this).apply {
             text = title
@@ -527,9 +585,10 @@ class MainActivity : Activity() {
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
         playerPanel.onQueueItemSelected = { selected ->
-            val queuedItems = database.getQueue()
-            val selectedIndex = queuedItems.indexOfFirst { it.videoId == selected.videoId }
-            if (selectedIndex >= 0) playQueueItem(queuedItems, selectedIndex)
+            showVideoActionDialog(
+                KaraokeSearchResult(selected.videoId, selected.title, selected.channel, null, null,
+                    dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(selected.title))
+            )
         }
         body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
 
@@ -743,7 +802,7 @@ class MainActivity : Activity() {
                 contentDescription = "Putar rekomendasi ${item.title}"
                 setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7))
                 setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
-                setOnClickListener { resolveAndPlay(item) }
+                setOnClickListener { showVideoActionDialog(item) }
             }
             KoroMotion.bindFocus(row, ui.focusScale, ui.focusDurationMs)
             KoroMotion.animateIn(row, recommendationItems.indexOf(item) * 42L, ui.px(8).toFloat(), ui.entranceDurationMs)
@@ -816,7 +875,7 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
             isClickable = true
             contentDescription = "Putar ${item.title}"
-            setOnClickListener { resolveAndPlay(item) }
+            setOnClickListener { showVideoActionDialog(item) }
         }
         card.addView(label(item.title, if (ui.isCompactPhone) 11 else 17, KoroTheme.textPrimary, true).apply { maxLines = 2 })
         val matchLabel = TextView(this).apply {
@@ -832,11 +891,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        val playAction = actionButton("PUTAR") { resolveAndPlay(item) }
-        val queueAction = actionButton(if (ui.isCompactPhone) "ANTRI" else "ANTRIKAN") {
-            database.addToQueue(item.videoId, item.title, item.channelName)
-            toast("Ditambahkan ke antrian")
-        }
+        val playAction = actionButton("PILIH AKSI") { showVideoActionDialog(item) }
         val favoriteButton = actionButton(if (database.isFavorite(item.videoId)) "★ FAVORIT" else "♡ FAVORIT") { }
         favoriteButton.setOnClickListener {
             if (database.isFavorite(item.videoId)) {
@@ -854,7 +909,7 @@ class MainActivity : Activity() {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val buttonHeight = ui.touchHeight(if (ui.isCompactPhone) 38 else 48)
-        listOf(playAction, queueAction, favoriteButton).forEachIndexed { index, button ->
+        listOf(playAction, favoriteButton).forEachIndexed { index, button ->
             button.textSize = ui.sp(if (ui.isCompactPhone) 9f else 14f)
             button.minWidth = ui.dp(if (ui.isCompactPhone) 58 else 96)
             actions.addView(button, LinearLayout.LayoutParams(-2, buttonHeight).apply {
@@ -928,20 +983,38 @@ class MainActivity : Activity() {
 
     private fun playQueueItem(items: List<QueueItem>, index: Int) {
         if (index !in items.indices) return
+        val item = items[index]
+        database.removeFromQueueByVideoId(item.videoId)
+        playerPanel.setUpcomingQueue(database.getQueue())
         activeQueue = items
         activeQueueIndex = index
-        playerPanel.setUpcomingQueue(database.getQueue())
-        val item = items[index]
         resolveAndPlay(
-            KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)),
+            KaraokeSearchResult(item.videoId, item.title, item.channel, null, null,
+                dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)),
             items,
             index
         )
     }
 
     private fun playNextInQueue() {
-        val next = activeQueueIndex + 1
-        if (activeQueue.isNotEmpty() && next in activeQueue.indices) playQueueItem(activeQueue, next)
+        val nextItem = database.getQueue().firstOrNull()
+        if (nextItem == null) {
+            activeQueue = emptyList()
+            activeQueueIndex = -1
+            playerPanel.setUpcomingQueue(emptyList())
+            return
+        }
+        val currentQueue = database.getQueue()
+        database.removeFromQueueByVideoId(nextItem.videoId)
+        playerPanel.setUpcomingQueue(database.getQueue())
+        activeQueue = currentQueue
+        activeQueueIndex = 0
+        resolveAndPlay(
+            KaraokeSearchResult(nextItem.videoId, nextItem.title, nextItem.channel, null, null,
+                dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(nextItem.title)),
+            currentQueue,
+            0
+        )
     }
 
     private fun playPreviousInQueue() {
@@ -961,7 +1034,7 @@ class MainActivity : Activity() {
             addEmptyCard("Antrean masih kosong. Cari lagu melalui kolom di atas.")
             addActionCard("⌕  Cari lagu untuk antrean") { focusSearchField() }
         } else {
-            addActionCard("▶  Putar seluruh antrean") { playQueueItem(items, 0) }
+            addActionCard("▶  Putar seluruh antrean") { playNextInQueue() }
             addActionCard("＋  Tambah lagu lagi") { focusSearchField() }
         }
         items.forEach { item ->
@@ -1177,8 +1250,9 @@ class MainActivity : Activity() {
         details.addView(label(item.title, if (ui.isCompactPhone) 11 else 16, KoroTheme.textPrimary, true).apply { maxLines = 2 })
         if (!ui.isCompactPhone) details.addView(label(item.channel, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(3), 0, 0) })
         details.setOnClickListener {
-            if (removable) playQueueItem(database.getQueue(), database.getQueue().indexOfFirst { it.position == item.position })
-            else resolveAndPlay(KaraokeSearchResult(item.videoId, item.title, item.channel, null, null, dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title)))
+            val result = KaraokeSearchResult(item.videoId, item.title, item.channel, null, null,
+                dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(item.title))
+            if (removable) showVideoActionDialog(result) else showVideoActionDialog(result)
         }
         if (ui.isCompactPhone) {
             card.addView(details, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
