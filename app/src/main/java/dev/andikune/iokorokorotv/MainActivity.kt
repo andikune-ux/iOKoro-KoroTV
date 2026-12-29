@@ -666,7 +666,14 @@ class MainActivity : Activity() {
         playerPanel.setUpcomingQueue(queue)
         val favorites = database.getFavorites()
         val history = database.getHistory()
-        val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val metrics = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isFocusable = true
+            isFocusableInTouchMode = true
+            contentDescription = "Ringkasan antrean, favorit, dan riwayat"
+            setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 14))
+        }
         metrics.addView(metricCard("ANTREAN", queue.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { rightMargin = ui.gap(4) })
         metrics.addView(metricCard("FAVORIT", favorites.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(2); rightMargin = ui.gap(2) })
         metrics.addView(metricCard("RIWAYAT", history.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(4) })
