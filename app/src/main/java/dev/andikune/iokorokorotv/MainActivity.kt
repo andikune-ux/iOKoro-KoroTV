@@ -12,6 +12,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
@@ -1200,7 +1201,7 @@ class MainActivity : Activity() {
                 descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
                 isFocusable = false
                 isFocusableInTouchMode = false
-                isNestedScrollingEnabled = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) isNestedScrollingEnabled = false
                 clipToPadding = false
                 setPadding(0, ui.dp(2), 0, ui.dp(4))
                 addView(queueItemsContainer, ViewGroup.LayoutParams(
