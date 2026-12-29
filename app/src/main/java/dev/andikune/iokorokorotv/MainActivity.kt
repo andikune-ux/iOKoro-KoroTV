@@ -40,7 +40,8 @@ import dev.andikune.iokorokorotv.youtube.KaraokeSearchResult
 import dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider
 
 private const val UI_SETTINGS_PREFS = "iokoro_ui_settings"
-private const val KEY_DEVELOPER_MODE = "developer_mode_enabled"
+private const val KEY_GESTURE_ENABLED = "developer_gesture_enabled"
+private const val KEY_COPY_TEXT_ENABLED = "developer_copy_text_enabled"
 private const val KEY_UI_SCALE = "developer_ui_scale"
 
 class MainActivity : Activity() {
@@ -52,6 +53,7 @@ class MainActivity : Activity() {
     private val accent = KoroTheme.accent
     private lateinit var content: LinearLayout
     private lateinit var body: LinearLayout
+    private var gestureHost: DeveloperGestureFrameLayout? = null
     private lateinit var playerPanel: PersistentPlayerPanel
     private var recommendationContainer: LinearLayout? = null
     private var recommendationsLoaded = false
@@ -96,7 +98,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ui = ResponsiveUi(this, loadUiScale())
+        ui = ResponsiveUi(this, ResponsiveUi.DEFAULT_SCALE)
         database = KaraokeDatabase(this)
         updateChecker = UpdateChecker(this)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
@@ -341,6 +343,11 @@ class MainActivity : Activity() {
             setOnClickListener { dismissDownloadPopup() }
         }
         outer.addView(footer)
+        if (isCopyTextEnabled()) {
+            downloadStatus?.setTextIsSelectable(true)
+            downloadPercent?.setTextIsSelectable(true)
+            downloadDetails?.setTextIsSelectable(true)
+        }
         dialog.setContentView(outer)
         dialog.setOnDismissListener {
             downloadPopupDismissed = true
@@ -505,7 +512,20 @@ class MainActivity : Activity() {
         scroll.addView(content, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
         root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
+        val host = DeveloperGestureFrameLayout(this) { scale ->
+            getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE).edit()
+                .putFloat(KEY_UI_SCALE, scale)
+                .apply()
+        }.apply {
+            setGestureEnabled(isGestureEnabled())
+            setScaleFactor(loadUiScale())
+            addView(root, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
+        gestureHost = host
+        setContentView(host)
         showHome()
         navItems.firstOrNull()?.requestFocus()
     }
@@ -629,6 +649,7 @@ class MainActivity : Activity() {
                         }.onFailure { error ->
                             results.addView(label(error.message ?: "Pencarian gagal.", 14, 0xFFFF9B9B.toInt(), false))
                         }
+                        applyDeveloperTextSelection(results, isCopyTextEnabled())
                     }
                 }
             }
@@ -662,6 +683,7 @@ class MainActivity : Activity() {
             renderRecommendations(container)
         }
         content.addView(container, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        applyDeveloperTextSelection(container, isCopyTextEnabled())
     }
 
     private fun loadRecommendations() {
@@ -679,6 +701,7 @@ class MainActivity : Activity() {
                             setBackgroundDrawable(rounded(KoroTheme.surface, 14))
                         })
                     } else renderRecommendations(container)
+                    applyDeveloperTextSelection(container, isCopyTextEnabled())
                 }
             }
         }
@@ -939,53 +962,68 @@ class MainActivity : Activity() {
         ResponsiveUi.normalizeScale(getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE)
             .getFloat(KEY_UI_SCALE, ResponsiveUi.DEFAULT_SCALE))
 
+    private fun isGestureEnabled(): Boolean =
+        getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE)
+            .getBoolean(KEY_GESTURE_ENABLED, false)
+
+    private fun isCopyTextEnabled(): Boolean =
+        getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE)
+            .getBoolean(KEY_COPY_TEXT_ENABLED, false)
+
     private fun addDeveloperModeSettings() {
-        val preferences = getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE)
-        val enabled = preferences.getBoolean(KEY_DEVELOPER_MODE, false)
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(16), ui.dp(10), ui.dp(12), ui.dp(10))
-            setBackgroundDrawable(rounded(KoroTheme.surface, 16))
-        }
-        val description = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        description.addView(label("Mode Developer", 14, KoroTheme.textPrimary, true))
-        description.addView(label("Aktifkan untuk mengatur zoom tampilan", 11, KoroTheme.textSecondary, false))
-        row.addView(description, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val modeSwitch = Switch(this).apply {
-            isChecked = enabled
-            contentDescription = "Mode Developer"
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setOnCheckedChangeListener { _, checked ->
-                preferences.edit().putBoolean(KEY_DEVELOPER_MODE, checked).apply()
-                showSettings()
+        content.addView(label("Mode Developer", 16, KoroTheme.textPrimary, true).apply {
+            setPadding(ui.dp(4), ui.dp(10), ui.dp(4), ui.dp(4))
+        })
+
+        fun addDeveloperSwitch(
+            title: String,
+            subtitle: String,
+            key: String,
+            onChanged: (Boolean) -> Unit
+        ) {
+            val preferences = getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(ui.dp(16), ui.dp(10), ui.dp(12), ui.dp(10))
+                setBackgroundDrawable(rounded(KoroTheme.surface, 16))
             }
+            val description = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            description.addView(label(title, 14, KoroTheme.textPrimary, true))
+            description.addView(label(subtitle, 11, KoroTheme.textSecondary, false))
+            row.addView(description, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val modeSwitch = Switch(this).apply {
+                isChecked = preferences.getBoolean(key, false)
+                contentDescription = title
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setOnCheckedChangeListener { _, checked ->
+                    preferences.edit().putBoolean(key, checked).apply()
+                    onChanged(checked)
+                }
+            }
+            row.addView(modeSwitch, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.touchHeight(52)))
+            content.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = ui.dp(8) })
         }
-        row.addView(modeSwitch, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.touchHeight(52)))
-        content.addView(row, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
-        if (!enabled) return
-
-        val currentScale = loadUiScale()
-        content.addView(label(
-            "Skala tampilan: ${(currentScale * 100f).roundToInt()}%  •  Standar TV: 100%",
-            12, KoroTheme.textSecondary, false
-        ).apply { setPadding(ui.dp(4), ui.dp(12), ui.dp(4), ui.dp(6)) })
-
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        addDeveloperSwitch(
+            "Gesture",
+            "Cubit dua jari untuk memperbesar atau memperkecil seluruh UI.",
+            KEY_GESTURE_ENABLED
+        ) { enabled ->
+            gestureHost?.setGestureEnabled(enabled)
         }
-        controls.addView(actionButton("−  Zoom Out") {
-            saveUiScale(currentScale - ResponsiveUi.SCALE_STEP)
-        }, LinearLayout.LayoutParams(0, ui.touchHeight(52), 1f).apply { rightMargin = ui.dp(6) })
-        controls.addView(actionButton("+  Zoom In") {
-            saveUiScale(currentScale + ResponsiveUi.SCALE_STEP)
-        }, LinearLayout.LayoutParams(0, ui.touchHeight(52), 1f).apply { leftMargin = ui.dp(6) })
-        content.addView(controls, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        addActionCard("↺  Reset ukuran standar TV") { saveUiScale(ResponsiveUi.DEFAULT_SCALE) }
-        addEmptyCard("Rentang zoom 75%–135%. Perubahan diterapkan langsung dengan memuat ulang tampilan aplikasi.")
+
+        addDeveloperSwitch(
+            "Salin Teks",
+            "Pilih dan salin teks informasi yang diizinkan.",
+            KEY_COPY_TEXT_ENABLED
+        ) { enabled ->
+            applyDeveloperTextSelection(content, enabled)
+        }
     }
 
     private fun saveUiScale(value: Float) {
@@ -993,7 +1031,33 @@ class MainActivity : Activity() {
         getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE).edit()
             .putFloat(KEY_UI_SCALE, scale)
             .apply()
-        recreate()
+        gestureHost?.setScaleFactor(scale)
+    }
+
+    private fun applyDeveloperTextSelection(view: View, enabled: Boolean) {
+        if (view is TextView) {
+            val excluded = view is EditText ||
+                view is Button ||
+                view is Switch ||
+                view is android.widget.CompoundButton
+            var interactiveParent = false
+            var parent = view.parent
+            while (parent is View) {
+                if (parent.isClickable || parent.isLongClickable) {
+                    interactiveParent = true
+                    break
+                }
+                parent = parent.parent
+            }
+            if (!excluded && !view.isClickable && !view.isLongClickable && !interactiveParent) {
+                view.setTextIsSelectable(enabled && !view.text.isNullOrBlank())
+            }
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                applyDeveloperTextSelection(view.getChildAt(index), enabled)
+            }
+        }
     }
 
     private fun showSettings() {
