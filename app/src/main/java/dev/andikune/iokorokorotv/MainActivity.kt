@@ -639,6 +639,7 @@ class MainActivity : Activity() {
     }
 
     private fun showSection(index: Int) {
+        if (activeSection == 0) saveRecommendationPosition()
         if (activeSection != index) {
             searchGeneration++
             karaokeProvider.cancelSearch()
@@ -877,6 +878,16 @@ class MainActivity : Activity() {
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 46 else 76))
             lp.bottomMargin = ui.dp(5)
             container.addView(row, lp)
+        }
+    }
+
+    private fun saveRecommendationPosition() {
+        recommendationScroll?.let { recommendationScrollY = it.scrollY }
+        currentFocus?.let { focused ->
+            val card = recommendationSectionCard
+            if (card != null && isDescendantOf(focused, card)) {
+                recommendationFocusedVideoId = focused.tag as? String ?: recommendationFocusedVideoId
+            }
         }
     }
 
@@ -1383,7 +1394,16 @@ class MainActivity : Activity() {
 
     private fun keepFocusedChildVisible(scroll: ScrollView, container: ViewGroup) {
         fun bind(view: View) {
-            if (view.isFocusable) {
+            var insideHorizontalScroll = false
+            var ancestor = view.parent as? View
+            while (ancestor != null && ancestor !== container) {
+                if (ancestor is HorizontalScrollView) {
+                    insideHorizontalScroll = true
+                    break
+                }
+                ancestor = ancestor.parent as? View
+            }
+            if (view.isFocusable && !insideHorizontalScroll) {
                 view.setOnFocusChangeListener { focused, hasFocus ->
                     if (hasFocus) {
                         focused.post {
