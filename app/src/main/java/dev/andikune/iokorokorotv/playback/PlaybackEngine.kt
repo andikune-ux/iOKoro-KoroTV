@@ -5,7 +5,7 @@ import android.view.SurfaceView
 interface PlaybackEngine {
     fun attachSurface(surface: SurfaceView)
     fun playUrl(url: String)
-    fun playUrls(videoUrl: String, audioUrl: String?, videoMimeType: String? = null, audioMimeType: String? = null) { playUrl(videoUrl) }
+    fun playUrls(videoUrl: String, audioUrl: String?, videoMimeType: String? = null, audioMimeType: String? = null, videoDashManifest: String? = null, audioDashManifest: String? = null) { playUrl(videoUrl) }
     fun pause()
     fun resume()
     fun stop()
