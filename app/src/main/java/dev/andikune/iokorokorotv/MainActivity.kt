@@ -208,7 +208,7 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = TextView(this).apply {
             text = "iO"
-            textSize = ui.sp(16f)
+            textSize = ui.sp(if (ui.isCompactPhone) 11f else 16f)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
@@ -531,16 +531,16 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.gap(if (ui.isCompactPhone) 18 else 34), ui.gap(if (ui.isCompactPhone) 18 else 28), ui.gap(if (ui.isCompactPhone) 18 else 34), ui.gap(if (ui.isCompactPhone) 18 else 28))
+            setPadding(ui.gap(if (ui.isCompactPhone) 7 else 34), ui.gap(if (ui.isCompactPhone) 7 else 28), ui.gap(if (ui.isCompactPhone) 7 else 34), ui.gap(if (ui.isCompactPhone) 7 else 28))
             setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(91, 54, 174), Color.rgb(27, 116, 166))).apply { cornerRadius = ui.dp(26).toFloat() })
         }
-        hero.addView(label("iOKORO • KARAOKE ENTERTAINMENT", 12, Color.rgb(224, 210, 255), true))
+        if (!ui.isCompactPhone) hero.addView(label("iOKORO • KARAOKE ENTERTAINMENT", 12, Color.rgb(224, 210, 255), true))
         hero.addView(label("Waktunya bernyanyi.", if (ui.isCompactPhone) 17 else 30, Color.WHITE, true))
         hero.addView(label("Temukan lagu favorit dan nikmati karaoke.", if (ui.isCompactPhone) 10 else 16, KoroTheme.textPrimary, false))
-        hero.addView(label("KARAOKE  •  INSTRUMENTAL  •  MINUS ONE", 12, Color.WHITE, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(10)) })
+        if (!ui.isCompactPhone) hero.addView(label("KARAOKE  •  INSTRUMENTAL  •  MINUS ONE", 12, Color.WHITE, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(10)) })
         val heroActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        heroActions.addView(actionButton("⌕  Cari lagu") { focusSearchField() }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
-        heroActions.addView(actionButton("♫  Buka antrean") { showSection(1) }.apply { setTextColor(Color.WHITE); setBackgroundDrawable(focusBackground(KoroTheme.accentPressed, 14)) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.dp(8) })
+        heroActions.addView(actionButton(if (ui.isCompactPhone) "⌕ CARI" else "⌕  Cari lagu") { focusSearchField() }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)))
+        heroActions.addView(actionButton(if (ui.isCompactPhone) "♫ ANTRI" else "♫  Buka antrean") { showSection(1) }.apply { setTextColor(Color.WHITE); setBackgroundDrawable(focusBackground(KoroTheme.accentPressed, 14)) }, LinearLayout.LayoutParams(-2, ui.touchHeight(48)).apply { leftMargin = ui.dp(8) })
         if (ui.isCompactPhone) {
             val heroActionScroll = HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
@@ -560,9 +560,9 @@ class MainActivity : Activity() {
         val favorites = database.getFavorites()
         val history = database.getHistory()
         val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        metrics.addView(metricCard("ANTREAN", queue.size.toString()), LinearLayout.LayoutParams(0, ui.dp(76), 1f).apply { rightMargin = ui.dp(6) })
-        metrics.addView(metricCard("FAVORIT", favorites.size.toString()), LinearLayout.LayoutParams(0, ui.dp(76), 1f).apply { leftMargin = ui.dp(3); rightMargin = ui.dp(3) })
-        metrics.addView(metricCard("RIWAYAT", history.size.toString()), LinearLayout.LayoutParams(0, ui.dp(76), 1f).apply { leftMargin = ui.dp(6) })
+        metrics.addView(metricCard("ANTREAN", queue.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { rightMargin = ui.gap(4) })
+        metrics.addView(metricCard("FAVORIT", favorites.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(2); rightMargin = ui.gap(2) })
+        metrics.addView(metricCard("RIWAYAT", history.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(4) })
         content.addView(metrics, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addSectionTitle("Antrian Berikutnya")
         addSectionSubtitle("Lagu yang siap diputar setelah ini")
@@ -580,11 +580,11 @@ class MainActivity : Activity() {
     private fun addSearchPanel(section: Int) {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
+            setPadding(ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 14), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 14))
             setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
         panel.addView(label("Cari lagu", if (ui.isCompactPhone) 13 else 17, KoroTheme.textPrimary, true))
-        panel.addView(label("Judul lagu atau penyanyi • karaoke, instrumental, minus one", 12, KoroTheme.textSecondary, false).apply {
+        if (!ui.isCompactPhone) panel.addView(label("Judul lagu atau penyanyi • karaoke, instrumental, minus one", 12, KoroTheme.textSecondary, false).apply {
             setPadding(0, ui.dp(3), 0, ui.dp(10))
         })
         val input = EditText(this).apply {
@@ -775,7 +775,7 @@ class MainActivity : Activity() {
             setBackgroundDrawable(rounded(Color.rgb(61, 43, 96), 20))
         }
         card.addView(matchLabel, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(7) })
-        card.addView(label(item.channelName, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(10)) })
+        if (!ui.isCompactPhone) card.addView(label(item.channelName, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(10)) })
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
@@ -1094,8 +1094,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
             setBackgroundDrawable(rounded(KoroTheme.surface, 16))
-            addView(label(value, 22, KoroTheme.textPrimary, true).apply { gravity = Gravity.CENTER })
-            addView(label(caption, 10, KoroTheme.textSecondary, true).apply { gravity = Gravity.CENTER })
+            addView(label(value, if (ui.isCompactPhone) 14 else 22, KoroTheme.textPrimary, true).apply { gravity = Gravity.CENTER })
+            addView(label(caption, if (ui.isCompactPhone) 8 else 10, KoroTheme.textSecondary, true).apply { gravity = Gravity.CENTER })
         }
 
     private fun addActionCard(text: String, click: () -> Unit) {
@@ -1111,8 +1111,8 @@ class MainActivity : Activity() {
             isAllCaps = false
             minHeight = ui.touchHeight(48)
             minWidth = ui.dp(64)
-            textSize = ui.sp(14f)
-            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
+            textSize = ui.sp(if (ui.isCompactPhone) 10f else 14f)
+            setPadding(ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(8), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(8))
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 16))
             KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
