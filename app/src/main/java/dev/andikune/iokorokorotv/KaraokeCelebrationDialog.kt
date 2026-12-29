@@ -101,41 +101,47 @@ class KaraokeCelebrationDialog(
         }
         content.addView(praise, LinearLayout.LayoutParams(-1, -2))
 
-        val scorePanel = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(context, 30), dp(context, 16), dp(context, 30), dp(context, 16))
-            setBackgroundDrawable(GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(51, 42, 91), Color.rgb(32, 48, 79))
-            ).apply {
-                cornerRadius = dp(context, 24).toFloat()
-                setStroke(dp(context, 1), Color.rgb(125, 111, 194))
-            })
-        }
-        scorePanel.addView(TextView(context).apply {
+        val scoreBackground = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(51, 42, 91), Color.rgb(32, 48, 79))
+        )
+        scoreBackground.cornerRadius = dp(context, 24).toFloat()
+        scoreBackground.setStroke(dp(context, 1), Color.rgb(125, 111, 194))
+
+        val scorePanel = LinearLayout(context)
+        scorePanel.orientation = LinearLayout.VERTICAL
+        scorePanel.gravity = Gravity.CENTER
+        scorePanel.setPadding(dp(context, 30), dp(context, 16), dp(context, 30), dp(context, 16))
+        scorePanel.setBackgroundDrawable(scoreBackground)
+
+        val scoreCaption = TextView(context).apply {
             text = "SKOR PENAMPILAN"
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(205, 202, 230))
             typeface = Typeface.DEFAULT_BOLD
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) setLetterSpacing(0.12f)
-        })
-        scorePanel.addView(TextView(context).apply {
+        }
+        scorePanel.addView(scoreCaption)
+
+        val scoreValue = TextView(context).apply {
             text = score.toString()
             textSize = if (context.resources.configuration.smallestScreenWidthDp >= 600) 66f else 54f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setShadowLayer(18f, 0f, 3f, Color.rgb(104, 91, 235))
-        }, LinearLayout.LayoutParams(-1, -2))
-        scorePanel.addView(TextView(context).apply {
+        }
+        scorePanel.addView(scoreValue, LinearLayout.LayoutParams(-1, -2))
+
+        val scoreUnit = TextView(context).apply {
             text = "POIN"
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(255, 218, 120))
             typeface = Typeface.DEFAULT_BOLD
-        })
+        }
+        scorePanel.addView(scoreUnit)
         val scoreParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(context, 12); bottomMargin = dp(context, 24) }
