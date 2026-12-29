@@ -66,7 +66,7 @@ class PersistentPlayerPanel(
     init {
         orientation = VERTICAL
         gravity = Gravity.TOP
-        setPadding(ui.dp(12), ui.dp(14), ui.dp(12), ui.dp(12))
+        setPadding(ui.gap(12), ui.gap(14), ui.gap(12), ui.gap(12))
         setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
             intArrayOf(KoroTheme.header, KoroTheme.surface)
@@ -113,7 +113,7 @@ class PersistentPlayerPanel(
         titleLabel.maxLines = 2
         titleLabel.setTextColor(KoroTheme.textPrimary)
         titleLabel.typeface = Typeface.DEFAULT_BOLD
-        titleLabel.setPadding(0, ui.dp(12), 0, ui.dp(4))
+        titleLabel.setPadding(0, ui.gap(12), 0, ui.gap(4))
         addView(titleLabel, LayoutParams(-1, -2))
 
         channelLabel.text = "Player akan tetap berada di sini"
@@ -125,7 +125,7 @@ class PersistentPlayerPanel(
         statusLabel.textSize = ui.sp(10f)
         statusLabel.setTextColor(KoroTheme.accent)
         statusLabel.typeface = Typeface.DEFAULT_BOLD
-        statusLabel.setPadding(0, ui.dp(12), 0, ui.dp(4))
+        statusLabel.setPadding(0, ui.gap(12), 0, ui.gap(4))
         addView(statusLabel, LayoutParams(-1, -2))
 
         val controls = LinearLayout(context).apply {
@@ -139,7 +139,7 @@ class PersistentPlayerPanel(
             updatePlayButton()
         }
         controls.addView(playButton, LayoutParams(0, ui.touchHeight(46), 1.5f).apply {
-            leftMargin = ui.dp(5); rightMargin = ui.dp(5)
+            leftMargin = ui.gap(5); rightMargin = ui.gap(5)
         })
         controls.addView(makeButton("⏭") { onNext?.invoke() }, LayoutParams(0, ui.touchHeight(46), 1f))
         addView(controls, LayoutParams(-1, ui.touchHeight(50)))
