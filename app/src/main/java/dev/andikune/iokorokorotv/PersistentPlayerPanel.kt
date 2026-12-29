@@ -3,6 +3,7 @@ package dev.andikune.iokorokorotv
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -125,7 +126,9 @@ class PersistentPlayerPanel(
         welcomeView = WelcomeAnimationView(context, ui).apply {
             isFocusable = false
             isFocusableInTouchMode = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
             contentDescription = null
         }
         videoFrame.addView(welcomeView, FrameLayout.LayoutParams(-1, -1))
