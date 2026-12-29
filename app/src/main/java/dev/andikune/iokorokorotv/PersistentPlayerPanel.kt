@@ -44,7 +44,7 @@ class PersistentPlayerPanel(
             if (playback.isPlaying()) {
                 statusLabel.text = "SEDANG DIPUTAR  •  " + formatTime(playback.positionMs()) +
                     " / " + formatTime(playback.durationMs())
-                playButton.text = "Ⅱ  JEDA"
+                playButton.text = if (ui.isCompactPhone) "Ⅱ" else "Ⅱ  JEDA"
                 if (placeholder.visibility == View.VISIBLE) {
                     placeholder.animate().alpha(0f).setDuration(190L)
                         .setListener(object : android.animation.Animator.AnimatorListener {
@@ -57,7 +57,7 @@ class PersistentPlayerPanel(
                         }).start()
                 }
             } else {
-                playButton.text = "▶  PUTAR"
+                playButton.text = if (ui.isCompactPhone) "▶" else "▶  PUTAR"
             }
             handler.postDelayed(this, 500L)
         }
@@ -72,13 +72,6 @@ class PersistentPlayerPanel(
             intArrayOf(KoroTheme.header, KoroTheme.surface)
         ).apply { cornerRadius = ui.dp(22).toFloat() })
         descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-
-        addView(TextView(context).apply {
-            text = "PEMUTAR iOKORO"
-            textSize = ui.sp(12f)
-            setTextColor(KoroTheme.accent)
-            typeface = Typeface.DEFAULT_BOLD
-        }, LayoutParams(-1, ui.dp(28)))
 
         val videoFrame = object : FrameLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -114,6 +107,14 @@ class PersistentPlayerPanel(
             gravity = Gravity.CENTER_VERTICAL
             if (ui.isCompactPhone) setPadding(ui.gap(7), 0, ui.gap(3), 0)
         }
+
+        detailsPanel.addView(TextView(context).apply {
+            text = "PEMUTAR iOKORO"
+            textSize = ui.sp(if (ui.isCompactPhone) 9f else 12f)
+            setTextColor(KoroTheme.accent)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+        }, LayoutParams(-1, ui.dp(if (ui.isCompactPhone) 16 else 28)))
 
         titleLabel.text = "Belum ada lagu diputar"
         titleLabel.textSize = ui.sp(if (ui.isCompactPhone) 12f else 16f)
