@@ -112,7 +112,7 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                         check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
                         page.items.forEach { item ->
                             val type = KaraokeQuery.classify(item.name)
-                            if (item.infoType.name == "STREAM" && type != MatchType.OTHER) {
+                            if (item.infoType.name == "STREAM") {
                                 found.putIfAbsent(
                                     item.url,
                                     KaraokeSearchResult(
