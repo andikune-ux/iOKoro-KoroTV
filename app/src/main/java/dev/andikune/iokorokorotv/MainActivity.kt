@@ -1,6 +1,7 @@
 package dev.andikune.iokorokorotv
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.Color
 import android.content.Intent
@@ -66,6 +67,8 @@ class MainActivity : Activity() {
     private lateinit var navItems: List<TextView>
     private lateinit var settingsIcon: KoroGearIconView
     private var activeSection = 0
+    private var backPressCount = 0
+    private var lastBackPressAt = 0L
     private var searchGeneration = 0
     private var playbackRequestGeneration = 0
     private var activeSearchInput: EditText? = null
@@ -1350,8 +1353,41 @@ class MainActivity : Activity() {
         return null
     }
 
+    private fun handleBackRequest() {
+        if (activeSection != 0) {
+            backPressCount = 0
+            lastBackPressAt = 0L
+            showSection(0)
+            return
+        }
+
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastBackPressAt > 2000L) backPressCount = 0
+        lastBackPressAt = now
+        backPressCount++
+
+        if (backPressCount >= 3) {
+            backPressCount = 0
+            lastBackPressAt = 0L
+            AlertDialog.Builder(this)
+                .setTitle("Keluar dari iOKoro-KoroTV?")
+                .setMessage("Apakah Anda yakin ingin keluar dari aplikasi?")
+                .setPositiveButton("OKE") { _, _ -> finish() }
+                .setNegativeButton("BATAL") { dialog, _ -> dialog.dismiss() }
+                .setOnCancelListener { backPressCount = 0; lastBackPressAt = 0L }
+                .show()
+        }
+    }
+
+    override fun onBackPressed() {
+        handleBackRequest()
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && activeSection != 0) { showSection(0); return true }
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if ((event?.repeatCount ?: 0) == 0) handleBackRequest()
+            return true
+        }
         return super.onKeyDown(keyCode, event)
     }
 
