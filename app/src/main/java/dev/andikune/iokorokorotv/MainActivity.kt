@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
 import android.content.Intent
+import androidx.core.content.ContextCompat
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -120,11 +121,12 @@ class MainActivity : Activity() {
     private fun registerDownloadReceiver() {
         if (downloadReceiverRegistered) return
         val filter = android.content.IntentFilter(UpdateDownloadService.ACTION_PROGRESS)
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(downloadReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(downloadReceiver, filter)
-        }
+        ContextCompat.registerReceiver(
+            this,
+            downloadReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         downloadReceiverRegistered = true
     }
 
