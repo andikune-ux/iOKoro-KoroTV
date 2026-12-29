@@ -383,7 +383,7 @@ class MainActivity : Activity() {
                 else intArrayOf(Color.rgb(56, 62, 81), Color.rgb(45, 51, 68))
             ).apply { cornerRadius = ui.dp(13).toFloat() })
             setOnClickListener { action() }
-            KoroMotion.bindFocus(this, 1.04f)
+            KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
         }
     }
 
@@ -484,7 +484,7 @@ class MainActivity : Activity() {
         playerPanel = PersistentPlayerPanel(this, ui)
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
-        body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        body.addView(playerPanel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.playerWeight))
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -498,7 +498,7 @@ class MainActivity : Activity() {
             setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(24))
         }
         scroll.addView(content, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
-        body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        body.addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, ui.contentWeight))
         root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showHome()
@@ -573,7 +573,7 @@ class MainActivity : Activity() {
         if (history.isEmpty()) addEmptyCard("Riwayat pemutaran akan muncul di sini.")
         else history.take(4).forEach { addStoredItem(it, true) }
         for (index in 0 until content.childCount) {
-            KoroMotion.animateIn(content.getChildAt(index), index * 48L, ui.dp(10).toFloat())
+            KoroMotion.animateIn(content.getChildAt(index), index * 48L, ui.px(10).toFloat(), ui.entranceDurationMs)
         }
     }
 
@@ -693,8 +693,8 @@ class MainActivity : Activity() {
                 setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
                 setOnClickListener { resolveAndPlay(item) }
             }
-            KoroMotion.bindFocus(row, 1.025f)
-            KoroMotion.animateIn(row, recommendationItems.indexOf(item) * 42L, ui.dp(8).toFloat())
+            KoroMotion.bindFocus(row, ui.focusScale, ui.focusDurationMs)
+            KoroMotion.animateIn(row, recommendationItems.indexOf(item) * 42L, ui.px(8).toFloat(), ui.entranceDurationMs)
             val thumbnail = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 setBackgroundDrawable(rounded(KoroTheme.surfaceRaised, 9))
@@ -1108,7 +1108,7 @@ class MainActivity : Activity() {
             setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 16))
-            KoroMotion.bindFocus(this, 1.035f)
+            KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
             setOnClickListener { click() }
         }
 
