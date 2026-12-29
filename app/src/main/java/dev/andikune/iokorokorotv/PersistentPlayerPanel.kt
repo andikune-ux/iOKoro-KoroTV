@@ -64,7 +64,7 @@ class PersistentPlayerPanel(
     }
 
     init {
-        orientation = VERTICAL
+        orientation = if (ui.isCompactPhone) HORIZONTAL else VERTICAL
         gravity = Gravity.TOP
         setPadding(ui.gap(12), ui.gap(14), ui.gap(12), ui.gap(12))
         setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
@@ -105,8 +105,15 @@ class PersistentPlayerPanel(
             setBackgroundColor(0xFF090B11.toInt())
         }
         videoFrame.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
-        addView(videoFrame, LayoutParams(-1, -2))
+        if (ui.isCompactPhone) addView(videoFrame, LayoutParams(0, -1, 0.42f))
+        else addView(videoFrame, LayoutParams(-1, -2))
         playback.attach(surface)
+
+        val detailsPanel = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            if (ui.isCompactPhone) setPadding(ui.gap(7), 0, ui.gap(3), 0)
+        }
 
         titleLabel.text = "Belum ada lagu diputar"
         titleLabel.textSize = ui.sp(16f)
@@ -114,35 +121,37 @@ class PersistentPlayerPanel(
         titleLabel.setTextColor(KoroTheme.textPrimary)
         titleLabel.typeface = Typeface.DEFAULT_BOLD
         titleLabel.setPadding(0, ui.gap(12), 0, ui.gap(4))
-        addView(titleLabel, LayoutParams(-1, -2))
+        detailsPanel.addView(titleLabel, LayoutParams(-1, -2))
 
         channelLabel.text = "Player akan tetap berada di sini"
         channelLabel.textSize = ui.sp(11f)
         channelLabel.setTextColor(KoroTheme.textSecondary)
-        addView(channelLabel, LayoutParams(-1, -2))
+        detailsPanel.addView(channelLabel, LayoutParams(-1, -2))
 
         statusLabel.text = "SIAP"
         statusLabel.textSize = ui.sp(10f)
         statusLabel.setTextColor(KoroTheme.accent)
         statusLabel.typeface = Typeface.DEFAULT_BOLD
         statusLabel.setPadding(0, ui.gap(12), 0, ui.gap(4))
-        addView(statusLabel, LayoutParams(-1, -2))
+        detailsPanel.addView(statusLabel, LayoutParams(-1, -2))
 
         val controls = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        controls.addView(makeButton("⏮") { onPrevious?.invoke() }, LayoutParams(0, ui.touchHeight(46), 1f))
-        playButton = makeButton("▶  PUTAR") {
+        controls.addView(makeButton(if (ui.isCompactPhone) "‹" else "⏮") { onPrevious?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
+        playButton = makeButton(if (ui.isCompactPhone) "▶" else "▶  PUTAR") {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             updatePlayButton()
         }
-        controls.addView(playButton, LayoutParams(0, ui.touchHeight(46), 1.5f).apply {
+        controls.addView(playButton, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1.5f).apply {
             leftMargin = ui.gap(5); rightMargin = ui.gap(5)
         })
-        controls.addView(makeButton("⏭") { onNext?.invoke() }, LayoutParams(0, ui.touchHeight(46), 1f))
-        addView(controls, LayoutParams(-1, ui.touchHeight(50)))
+        controls.addView(makeButton(if (ui.isCompactPhone) "›" else "⏭") { onNext?.invoke() }, LayoutParams(0, ui.touchHeight(if (ui.isCompactPhone) 40 else 46), 1f))
+        detailsPanel.addView(controls, LayoutParams(-1, ui.touchHeight(if (ui.isCompactPhone) 42 else 50)))
+        if (ui.isCompactPhone) addView(detailsPanel, LayoutParams(0, -1, 0.58f))
+        else addView(detailsPanel, LayoutParams(-1, -2))
 
         playback.setOnStatusListener { message ->
             post {
@@ -238,7 +247,7 @@ class PersistentPlayerPanel(
     fun isPlaying(): Boolean = playback.isPlaying()
 
     private fun updatePlayButton() {
-        playButton.text = if (playback.isPlaying()) "Ⅱ  JEDA" else "▶  PUTAR"
+        playButton.text = if (ui.isCompactPhone) { if (playback.isPlaying()) "Ⅱ" else "▶" } else if (playback.isPlaying()) "Ⅱ  JEDA" else "▶  PUTAR"
     }
 
     fun release() {
