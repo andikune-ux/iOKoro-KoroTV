@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import android.os.Build
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.animation.ValueAnimator
@@ -51,7 +52,9 @@ class WelcomeAnimationView(context: Context, private val ui: ResponsiveUi) : Vie
         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         isFocusable = false
         isClickable = false
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         contentDescription = null
     }
 
