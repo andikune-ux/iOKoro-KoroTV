@@ -28,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Switch
 import android.os.Handler
 import android.os.Looper
 import java.net.HttpURLConnection
@@ -37,6 +38,10 @@ import dev.andikune.iokorokorotv.data.KaraokeDatabase
 import dev.andikune.iokorokorotv.data.QueueItem
 import dev.andikune.iokorokorotv.youtube.KaraokeSearchResult
 import dev.andikune.iokorokorotv.youtube.NewPipeKaraokeSearchProvider
+
+private const val UI_SETTINGS_PREFS = "iokoro_ui_settings"
+private const val KEY_DEVELOPER_MODE = "developer_mode_enabled"
+private const val KEY_UI_SCALE = "developer_ui_scale"
 
 class MainActivity : Activity() {
     private val karaokeProvider = NewPipeKaraokeSearchProvider()
@@ -91,7 +96,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ui = ResponsiveUi(this)
+        ui = ResponsiveUi(this, loadUiScale())
         database = KaraokeDatabase(this)
         updateChecker = UpdateChecker(this)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
@@ -930,6 +935,67 @@ class MainActivity : Activity() {
         items.forEach { addStoredItem(it, false, false, true) }
     }
 
+    private fun loadUiScale(): Float =
+        ResponsiveUi.normalizeScale(getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE)
+            .getFloat(KEY_UI_SCALE, ResponsiveUi.DEFAULT_SCALE))
+
+    private fun addDeveloperModeSettings() {
+        val preferences = getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE)
+        val enabled = preferences.getBoolean(KEY_DEVELOPER_MODE, false)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ui.dp(16), ui.dp(10), ui.dp(12), ui.dp(10))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 16))
+        }
+        val description = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        description.addView(label("Mode Developer", 14, KoroTheme.textPrimary, true))
+        description.addView(label("Aktifkan untuk mengatur zoom tampilan", 11, KoroTheme.textSecondary, false))
+        row.addView(description, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val modeSwitch = Switch(this).apply {
+            isChecked = enabled
+            contentDescription = "Mode Developer"
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnCheckedChangeListener { _, checked ->
+                preferences.edit().putBoolean(KEY_DEVELOPER_MODE, checked).apply()
+                showSettings()
+            }
+        }
+        row.addView(modeSwitch, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.touchHeight(52)))
+        content.addView(row, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+
+        if (!enabled) return
+
+        val currentScale = loadUiScale()
+        content.addView(label(
+            "Skala tampilan: ${(currentScale * 100f).roundToInt()}%  •  Standar TV: 100%",
+            12, KoroTheme.textSecondary, false
+        ).apply { setPadding(ui.dp(4), ui.dp(12), ui.dp(4), ui.dp(6)) })
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        controls.addView(actionButton("−  Zoom Out") {
+            saveUiScale(currentScale - ResponsiveUi.SCALE_STEP)
+        }, LinearLayout.LayoutParams(0, ui.touchHeight(52), 1f).apply { rightMargin = ui.dp(6) })
+        controls.addView(actionButton("+  Zoom In") {
+            saveUiScale(currentScale + ResponsiveUi.SCALE_STEP)
+        }, LinearLayout.LayoutParams(0, ui.touchHeight(52), 1f).apply { leftMargin = ui.dp(6) })
+        content.addView(controls, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        addActionCard("↺  Reset ukuran standar TV") { saveUiScale(ResponsiveUi.DEFAULT_SCALE) }
+        addEmptyCard("Rentang zoom 75%–135%. Perubahan diterapkan langsung dengan memuat ulang tampilan aplikasi.")
+    }
+
+    private fun saveUiScale(value: Float) {
+        val scale = ResponsiveUi.normalizeScale(value)
+        getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE).edit()
+            .putFloat(KEY_UI_SCALE, scale)
+            .apply()
+        recreate()
+    }
+
     private fun showSettings() {
         activeSection = 3
         activeSearchInput = null
@@ -946,6 +1012,7 @@ class MainActivity : Activity() {
         about.addView(label("Versi $versionName", 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(8)) })
         about.addView(label("Pemutar internal • Android TV dan touchscreen", 13, KoroTheme.textSecondary, false))
         content.addView(about, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        addDeveloperModeSettings()
         addSectionTitle("Pembaruan aplikasi")
         addActionCard("↻  Periksa pembaruan") { updateChecker.check(showUpToDate = true, force = true) }
         val updateState = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)

@@ -2,18 +2,14 @@ package dev.andikune.iokorokorotv
 
 import android.app.Activity
 import android.content.res.Configuration
-import kotlin.math.ceil
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Central responsive layout engine for phone and Android TV.
- * Metrics are derived from the current usable window in dp, not device model
- * or pixel resolution. Phone touch targets stay accessible while spacing,
- * typography and media geometry adapt independently.
+ * Uses one TV-sized UI baseline on every form factor.
+ * The developer-mode zoom is a user-controlled multiplier, never an automatic
+ * phone-specific compact layout.
  */
-class ResponsiveUi(activity: Activity) {
+class ResponsiveUi(activity: Activity, userScale: Float = DEFAULT_SCALE) {
     private val configuration = activity.resources.configuration
     private val density = activity.resources.displayMetrics.density
 
@@ -24,59 +20,49 @@ class ResponsiveUi(activity: Activity) {
         ?: (activity.resources.displayMetrics.heightPixels / density).roundToInt()
 
     val smallestWidthDp: Int = configuration.smallestScreenWidthDp.takeIf { it > 0 }
-        ?: min(widthDp, heightDp)
+        ?: minOf(widthDp, heightDp)
 
     val isTelevision: Boolean =
         (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION ||
             activity.packageManager.hasSystemFeature("android.software.leanback")
 
-    val isCompactPhone: Boolean = !isTelevision && (smallestWidthDp < 600 || widthDp < 600)
-    val isNarrowPhone: Boolean = isCompactPhone && widthDp < 380
-    val isShortWindow: Boolean = heightDp < 390
+    // All devices use the TV layout; no automatic compact-phone rearrangement.
+    val isCompactPhone: Boolean = false
+    val isNarrowPhone: Boolean = false
+    val isShortWindow: Boolean = false
 
-    val scale: Float = calculateScale(widthDp, heightDp, isTelevision)
-    val spacingScale: Float = (scale * if (isShortWindow) 0.88f else 0.96f)
-        .coerceIn(if (isTelevision) 0.90f else 0.72f, if (isTelevision) 1.18f else 0.96f)
-    val typographyScale: Float = (scale * if (isNarrowPhone) 0.96f else 1f)
-        .coerceIn(if (isTelevision) 0.90f else 0.82f, if (isTelevision) 1.18f else 0.98f)
+    val scale: Float = normalizeScale(userScale)
+    val spacingScale: Float = scale
+    val typographyScale: Float = scale
 
     fun dp(value: Int): Int = (value * scale).roundToInt().coerceAtLeast(1)
     fun gap(value: Int): Int = (value * spacingScale).roundToInt().coerceAtLeast(1)
-    fun sp(value: Float): Float = (value * typographyScale).coerceAtLeast(if (isCompactPhone) 10f else 11f)
-    fun touchHeight(value: Int = 48): Int =
-        dp(value).coerceAtLeast(if (isTelevision) 52 else 48)
+    fun sp(value: Float): Float = (value * typographyScale).coerceAtLeast(8f)
+    fun touchHeight(value: Int = 48): Int = dp(value.coerceAtLeast(52))
 
     fun px(valueDp: Int): Int = (valueDp * density).roundToInt().coerceAtLeast(1)
 
-    /** 16:9 player viewport width is 42% of the compact dock width. */
-    val compactPlayerVideoHeight: Int = if (isCompactPhone) calculateCompactPlayerVideoHeight(widthDp) else 0
+    val compactPlayerVideoHeight: Int = 0
+    val compactPlayerDockHeight: Int = 0
 
-    /** Reserves enough height for both the video viewport and its control row. */
-    val compactPlayerDockHeight: Int = if (isCompactPhone) {
-        calculateCompactPlayerDockHeight(compactPlayerVideoHeight, dp(8))
-    } else 0
-
-    val playerWeight: Float = if (isTelevision) 0.90f else 0.92f
-    val contentWeight: Float = if (isTelevision) 1.10f else 1.08f
-    val focusScale: Float = if (isTelevision) 1.055f else 1.025f
-    val focusDurationMs: Long = if (isTelevision) 170L else 145L
-    val entranceDurationMs: Long = if (isTelevision) 300L else 240L
+    val playerWeight: Float = TV_PLAYER_WEIGHT
+    val contentWeight: Float = TV_CONTENT_WEIGHT
+    val focusScale: Float = 1.055f
+    val focusDurationMs: Long = 170L
+    val entranceDurationMs: Long = 300L
 
     companion object {
-        internal fun calculateCompactPlayerVideoHeight(widthDp: Int): Int =
-            ceil((widthDp - 16).coerceAtLeast(1) * 0.42f * 9f / 16f).toInt().coerceAtLeast(56)
+        const val DEFAULT_SCALE = 1.0f
+        const val MIN_SCALE = 0.75f
+        const val MAX_SCALE = 1.35f
+        const val SCALE_STEP = 0.05f
+        const val TV_PLAYER_WEIGHT = 0.90f
+        const val TV_CONTENT_WEIGHT = 1.10f
 
-        internal fun calculateCompactPlayerDockHeight(videoHeightDp: Int, verticalInsetDp: Int = 8): Int =
-            max(88, videoHeightDp + verticalInsetDp).coerceAtMost(132)
+        fun normalizeScale(value: Float): Float =
+            (value.takeIf { it.isFinite() } ?: DEFAULT_SCALE).coerceIn(MIN_SCALE, MAX_SCALE)
 
-        internal fun calculateScale(widthDp: Int, heightDp: Int, isTelevision: Boolean): Float {
-            val safeWidth = widthDp.coerceAtLeast(1)
-            val safeHeight = heightDp.coerceAtLeast(1)
-            val widthScale = safeWidth / if (isTelevision) 1280f else 720f
-            val heightScale = safeHeight / if (isTelevision) 720f else 400f
-            val fitScale = min(widthScale, heightScale)
-            return if (isTelevision) fitScale.coerceIn(0.90f, 1.18f)
-            else fitScale.coerceIn(0.78f, 0.98f)
-        }
+        internal fun calculateScale(widthDp: Int, heightDp: Int, isTelevision: Boolean): Float =
+            DEFAULT_SCALE
     }
 }

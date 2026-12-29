@@ -5,36 +5,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ResponsiveUiTest {
-    @Test fun landscapePhoneScaleStaysWithinPhoneBounds() {
-        val scale = ResponsiveUi.calculateScale(800, 360, false)
-        assertTrue(scale in 0.78f..0.96f)
+    @Test fun defaultScaleUsesTheSameTvBaseline() {
+        assertEquals(1.0f, ResponsiveUi.normalizeScale(ResponsiveUi.DEFAULT_SCALE), 0.001f)
+        assertEquals(1.0f, ResponsiveUi.calculateScale(360, 800, false), 0.001f)
+        assertEquals(1.0f, ResponsiveUi.calculateScale(1280, 720, true), 0.001f)
     }
 
-    @Test fun shortPhoneScreenReducesScaleWithoutShrinkingTouchTargets() {
-        val normal = ResponsiveUi.calculateScale(800, 440, false)
-        val short = ResponsiveUi.calculateScale(800, 340, false)
-        assertTrue(short < normal)
+    @Test fun developerZoomIsClampedToSupportedRange() {
+        assertEquals(ResponsiveUi.MIN_SCALE, ResponsiveUi.normalizeScale(0.2f), 0.001f)
+        assertEquals(ResponsiveUi.MAX_SCALE, ResponsiveUi.normalizeScale(2.0f), 0.001f)
     }
 
-    @Test fun televisionScaleIsCappedForLargeDisplays() {
-        assertEquals(1.18f, ResponsiveUi.calculateScale(1920, 1080, true), 0.001f)
+    @Test fun developerZoomPreservesRequestedScaleInsideRange() {
+        assertEquals(0.85f, ResponsiveUi.normalizeScale(0.85f), 0.001f)
+        assertEquals(1.25f, ResponsiveUi.normalizeScale(1.25f), 0.001f)
     }
 
-    @Test fun televisionScaleNeverFallsBelowUsableMinimum() {
-        assertEquals(0.90f, ResponsiveUi.calculateScale(640, 360, true), 0.001f)
+    @Test fun nonFiniteZoomFallsBackToTvBaseline() {
+        assertEquals(ResponsiveUi.DEFAULT_SCALE, ResponsiveUi.normalizeScale(Float.NaN), 0.001f)
     }
 
-    @Test fun compactPlayerDockAlwaysFitsItsControls() {
-        val narrowPhoneVideo = ResponsiveUi.calculateCompactPlayerVideoHeight(273)
-        val narrowPhoneDock = ResponsiveUi.calculateCompactPlayerDockHeight(narrowPhoneVideo)
-        assertTrue(narrowPhoneDock >= 88)
-        assertTrue(narrowPhoneDock >= narrowPhoneVideo + 8)
-    }
-
-    @Test fun compactPlayerVideoGrowsWithAvailableWidth() {
-        val narrow = ResponsiveUi.calculateCompactPlayerVideoHeight(320)
-        val wide = ResponsiveUi.calculateCompactPlayerVideoHeight(412)
-        assertTrue(wide > narrow)
-        assertTrue(ResponsiveUi.calculateCompactPlayerDockHeight(wide) >= wide + 8)
+    @Test fun tvColumnProportionsAreSharedAcrossDevices() {
+        assertEquals(1.0f, ResponsiveUi.TV_PLAYER_WEIGHT + ResponsiveUi.TV_CONTENT_WEIGHT, 0.001f)
+        assertTrue(ResponsiveUi.TV_PLAYER_WEIGHT < ResponsiveUi.TV_CONTENT_WEIGHT)
     }
 }
