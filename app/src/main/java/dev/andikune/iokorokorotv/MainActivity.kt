@@ -692,7 +692,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        heading.addView(label("★  Video Rekomendasi", if (ui.isCompactPhone) 13 else 18, Color.rgb(34, 29, 76), true),
+        heading.addView(label("★  Cocok Buat Kamu", if (ui.isCompactPhone) 13 else 18, Color.rgb(34, 29, 76), true),
             LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(label("LAGU PILIHAN  ›", 9, Color.rgb(93, 65, 174), true))
         card.addView(heading, LinearLayout.LayoutParams(-1, ui.dp(38)))
