@@ -9,9 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.media.AudioFormat
-import android.media.AudioManager
-import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -45,7 +43,7 @@ class KaraokeCelebrationDialog(
     private val handler = Handler(Looper.getMainLooper())
     private var fillAnimator: ValueAnimator? = null
     private var celebrationView: CelebrationEffectView? = null
-    private var soundTrack: AudioTrack? = null
+    private var applausePlayer: MediaPlayer? = null
     private var dismissed = false
 
     fun show() {
@@ -262,61 +260,33 @@ class KaraokeCelebrationDialog(
     }
 
     private fun playApplause() {
-        Thread({
-            val sampleRate = 22050
-            val durationSeconds = 2.7
-            val count = (sampleRate * durationSeconds).toInt()
-            val samples = ShortArray(count)
-            val random = Random(System.nanoTime())
-            for (i in samples.indices) {
-                val time = i.toFloat() / sampleRate
-                val envelope = (1f - time / durationSeconds.toFloat()).coerceIn(0f, 1f)
-                val clapPulse = if (random.nextFloat() < 0.055f) 1f else 0f
-                val noise = (random.nextFloat() * 2f - 1f) * clapPulse * 0.62f
-                val cheer = (sin(2.0 * PI * 420.0 * time) * 0.10 +
-                    sin(2.0 * PI * 560.0 * time) * 0.08 +
-                    sin(2.0 * PI * 690.0 * time) * 0.05)
-                samples[i] = ((noise + cheer * envelope) * 12000.0).toInt()
-                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        stopApplause()
+        val player = MediaPlayer.create(dialog.context, R.raw.celebration_applause) ?: return
+        applausePlayer = player
+        player.setVolume(0.85f, 0.85f)
+        player.setOnCompletionListener { completedPlayer ->
+            if (applausePlayer === completedPlayer) {
+                applausePlayer = null
+                completedPlayer.release()
             }
-            try {
-                val track = AudioTrack(
-                    AudioManager.STREAM_MUSIC,
-                    sampleRate,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    samples.size * 2,
-                    AudioTrack.MODE_STATIC
-                )
-                track.write(samples, 0, samples.size)
-                synchronized(this) {
-                    if (dismissed) {
-                        track.release()
-                    } else {
-                        soundTrack = track
-                        track.play()
-                    }
-                }
-                Thread.sleep(3100L)
-                synchronized(this) {
-                    if (soundTrack === track) {
-                        track.stop()
-                        track.release()
-                        soundTrack = null
-                    }
-                }
-            } catch (_: Exception) {
-            }
-        }, "KoroApplause").apply { isDaemon = true }.start()
+        }
+        try {
+            player.start()
+        } catch (_: Exception) {
+            if (applausePlayer === player) applausePlayer = null
+            try { player.release() } catch (_: Exception) { }
+        }
     }
 
     private fun stopApplause() {
-        synchronized(this) {
-            try {
-                soundTrack?.let { if (it.playState == AudioTrack.PLAYSTATE_PLAYING) it.stop(); it.release() }
-            } catch (_: Exception) {
-            }
-            soundTrack = null
+        val player = applausePlayer ?: return
+        applausePlayer = null
+        try {
+            player.setOnCompletionListener(null)
+            player.stop()
+        } catch (_: Exception) {
+        } finally {
+            try { player.release() } catch (_: Exception) { }
         }
     }
 
