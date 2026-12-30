@@ -338,7 +338,7 @@ class PersistentPlayerPanel(
         playback.setOnCompletionListener {
             post {
                 if (!released) {
-                    upcomingPreview.visibility = View.GONE
+                    setUpcomingPreviewVisible(false)
                     keepScreenOn = false
                     celebrationActive = true
                     if (fullscreenPresentation) onRequestExitFullscreen?.invoke()
@@ -434,6 +434,7 @@ class PersistentPlayerPanel(
             upcomingQueueItems.addView(row, LayoutParams(-1, LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = ui.dp(2)
             })
+            KoroMotion.animateIn(row, index * 32L, ui.px(5).toFloat(), 220L)
         }
     }
 
@@ -459,9 +460,52 @@ class PersistentPlayerPanel(
         upcomingPreviewThumbnail.setImageDrawable(null)
         upcomingPreviewThumbnail.tag = thumbnailUrl
         if (upcomingVideoTitle == null) {
-            upcomingPreview.visibility = View.GONE
+            setUpcomingPreviewVisible(false)
         } else if (!thumbnailUrl.isNullOrBlank()) {
             onLoadUpcomingThumbnail?.invoke(thumbnailUrl, upcomingPreviewThumbnail)
+        }
+    }
+
+    private fun setUpcomingPreviewVisible(show: Boolean, animate: Boolean = true) {
+        if (show) {
+            if (upcomingPreview.visibility == View.VISIBLE && upcomingPreview.alpha >= 0.99f) return
+            upcomingPreview.animate().cancel()
+            upcomingPreview.visibility = View.VISIBLE
+            if (!animate) {
+                upcomingPreview.alpha = 1f
+                upcomingPreview.translationY = 0f
+                return
+            }
+            upcomingPreview.alpha = 0f
+            upcomingPreview.translationY = ui.dp(10).toFloat()
+            upcomingPreview.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(260L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .start()
+        } else {
+            if (upcomingPreview.visibility != View.VISIBLE) return
+            upcomingPreview.animate().cancel()
+            if (!animate) {
+                upcomingPreview.visibility = View.GONE
+                upcomingPreview.alpha = 1f
+                upcomingPreview.translationY = 0f
+                return
+            }
+            upcomingPreview.animate()
+                .alpha(0f)
+                .translationY(ui.dp(8).toFloat())
+                .setDuration(180L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .withEndAction {
+                    if (!released && upcomingPreview.alpha < 0.05f) {
+                        upcomingPreview.visibility = View.GONE
+                        upcomingPreview.alpha = 1f
+                        upcomingPreview.translationY = 0f
+                    }
+                }
+                .start()
         }
     }
 
@@ -515,7 +559,7 @@ class PersistentPlayerPanel(
     fun isFullscreenPresentation(): Boolean = fullscreenPresentation
 
     fun showLoading(title: String, channel: String, message: String = "MENGAMBIL STREAM VIDEO…") {
-        upcomingPreview.visibility = View.GONE
+        setUpcomingPreviewVisible(false)
         keepScreenOn = true
         if (fullscreenPresentation) onRequestExitFullscreen?.invoke()
         titleLabel.text = title
@@ -570,7 +614,7 @@ class PersistentPlayerPanel(
     fun release() {
         if (released) return
         released = true
-        upcomingPreview.visibility = View.GONE
+        setUpcomingPreviewVisible(false, animate = false)
         handler.removeCallbacks(ticker)
         playback.release()
     }
