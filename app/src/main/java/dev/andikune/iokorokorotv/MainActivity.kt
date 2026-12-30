@@ -554,9 +554,7 @@ class MainActivity : Activity() {
                 isClickable = true
                 setBackgroundDrawable(focusBackground(if (index == 0) accent else Color.TRANSPARENT, 18))
                 setOnFocusChangeListener { focusedView, hasFocus ->
-                    focusedView.animate().scaleX(if (hasFocus) 1.045f else 1f)
-                        .scaleY(if (hasFocus) 1.045f else 1f)
-                        .setDuration(if (hasFocus) 155L else 190L).start()
+                    KoroMotion.animateFocus(focusedView, hasFocus, 1.045f, 155L)
                     if (hasFocus) {
                         navScroll.post {
                             val targetX = (focusedView.left - ui.dp(12)).coerceAtLeast(0)
@@ -564,6 +562,7 @@ class MainActivity : Activity() {
                         }
                     }
                 }
+                KoroMotion.animateFocus(this, index == activeSection, 1.025f, 180L)
                 setOnClickListener { showSection(index) }
             }.also { navContainer.addView(it, LinearLayout.LayoutParams(-2, ui.touchHeight(46))) }
         }
@@ -665,6 +664,9 @@ class MainActivity : Activity() {
         navItems.forEachIndexed { i, view ->
             view.setTextColor(if (i == index) KoroTheme.textPrimary else KoroTheme.textSecondary)
             view.setBackgroundDrawable(focusBackground(if (i == index) accent else Color.TRANSPARENT, 18))
+            view.animate().scaleX(if (i == index) 1.025f else 1f).scaleY(if (i == index) 1.025f else 1f)
+                .alpha(if (i == index) 1f else 0.9f).setDuration(210L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         }
         settingsIcon.setIconColors(if (index == 3) KoroTheme.textPrimary else KoroTheme.textSecondary, if (index == 3) accent else KoroTheme.header)
         settingsIcon.setBackgroundDrawable(focusBackground(if (index == 3) accent else Color.TRANSPARENT, 16))
@@ -1637,6 +1639,7 @@ class MainActivity : Activity() {
     private fun addActionCard(text: String, click: () -> Unit) {
         val view = actionButton(text, click)
         content.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(52))
+        KoroMotion.animateIn(view, (content.childCount - 1).coerceAtLeast(0) * 28L, ui.px(6).toFloat(), 220L)
     }
 
     private fun actionButton(text: String, click: () -> Unit): Button =
@@ -1652,6 +1655,7 @@ class MainActivity : Activity() {
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 16))
             KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
+            KoroMotion.bindPress(this)
             setOnClickListener { click() }
         }
 
@@ -1663,13 +1667,19 @@ class MainActivity : Activity() {
         }
 
     private fun addSectionTitle(title: String) {
-        content.addView(label(title, if (ui.isCompactPhone) 14 else 24, KoroTheme.textPrimary, true).apply { setPadding(0, ui.dp(if (ui.isCompactPhone) 10 else 22), 0, ui.dp(5)) })
+        val heading = label(title, if (ui.isCompactPhone) 14 else 24, KoroTheme.textPrimary, true).apply {
+            setPadding(0, ui.dp(if (ui.isCompactPhone) 10 else 22), 0, ui.dp(5))
+        }
+        content.addView(heading)
+        KoroMotion.animateIn(heading, 20L, ui.px(6).toFloat(), 240L)
     }
 
     private fun addEmptyCard(message: String) {
-        content.addView(label(message, 15, KoroTheme.textSecondary, false).apply {
+        val empty = label(message, 15, KoroTheme.textSecondary, false).apply {
             setPadding(ui.dp(if (ui.isCompactPhone) 8 else 20), ui.dp(if (ui.isCompactPhone) 8 else 18), ui.dp(if (ui.isCompactPhone) 8 else 20), ui.dp(if (ui.isCompactPhone) 8 else 18)); setBackgroundDrawable(rounded(KoroTheme.surface, 18))
-        }, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        content.addView(empty, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        KoroMotion.animateIn(empty, 35L, ui.px(6).toFloat(), 240L)
     }
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView =
