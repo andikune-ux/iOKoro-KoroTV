@@ -142,14 +142,13 @@ class PersistentPlayerPanel(
                 val childHeight = MeasureSpec.makeMeasureSpec(resolvedHeight, MeasureSpec.EXACTLY)
                 for (index in 0 until childCount) {
                     val child = getChildAt(index)
-                    if (child.layoutParams.height == ViewGroup.LayoutParams.WRAP_CONTENT) {
-                        child.measure(
-                            childWidth,
-                            MeasureSpec.makeMeasureSpec(resolvedHeight, MeasureSpec.AT_MOST)
-                        )
-                    } else {
-                        child.measure(childWidth, childHeight)
-                    }
+                    val childWidthSpec = if (child.layoutParams.width == ViewGroup.LayoutParams.WRAP_CONTENT) {
+                        MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.AT_MOST)
+                    } else childWidth
+                    val childHeightSpec = if (child.layoutParams.height == ViewGroup.LayoutParams.WRAP_CONTENT) {
+                        MeasureSpec.makeMeasureSpec(resolvedHeight, MeasureSpec.AT_MOST)
+                    } else childHeight
+                    child.measure(childWidthSpec, childHeightSpec)
                 }
             }
         }.apply { setBackgroundColor(Color.BLACK) }
