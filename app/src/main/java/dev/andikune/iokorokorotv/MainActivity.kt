@@ -797,7 +797,7 @@ class MainActivity : Activity() {
         }
         // Search selalu memakai kartu penuh; saat idle hanya ikon di sisi kiri yang terlihat.
         val searchRow = FrameLayout(this).apply {
-            background = rounded(KoroTheme.background, 18)
+            setBackgroundDrawable(rounded(KoroTheme.background, 18))
         }
         val searchHeight = ui.dp(if (ui.isCompactPhone) 42 else 54)
         val input = EditText(this).apply {
@@ -824,7 +824,7 @@ class MainActivity : Activity() {
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
-            background = focusBackground(Color.TRANSPARENT, 18)
+            setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 18))
         }
         searchRow.addView(input, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
