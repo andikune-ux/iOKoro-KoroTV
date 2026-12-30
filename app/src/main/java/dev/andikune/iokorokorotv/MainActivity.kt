@@ -532,16 +532,19 @@ class MainActivity : Activity() {
     }
 
     private fun bindPopupFocusOutline(view: View, cornerDp: Int) {
-        val base = (view.background as? android.graphics.drawable.GradientDrawable)
-            ?.constantState?.newDrawable()?.mutate() as? android.graphics.drawable.GradientDrawable
-            ?: android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                cornerRadius = ui.dp(cornerDp).toFloat()
-            }
+        val base: android.graphics.drawable.GradientDrawable =
+            (view.background as? android.graphics.drawable.GradientDrawable)
+                ?.constantState?.newDrawable()?.mutate() as? android.graphics.drawable.GradientDrawable
+                ?: android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = ui.dp(cornerDp).toFloat()
+                }
         view.setOnFocusChangeListener { target, focused ->
-            val drawable = base.constantState?.newDrawable()?.mutate()
-                as? android.graphics.drawable.GradientDrawable
-                ?: base.mutate()
+            val drawable: android.graphics.drawable.GradientDrawable =
+                (base.constantState?.newDrawable()?.mutate() as? android.graphics.drawable.GradientDrawable)
+                    ?: android.graphics.drawable.GradientDrawable().apply {
+                        setColor(Color.TRANSPARENT)
+                    }
             drawable.cornerRadius = ui.dp(cornerDp).toFloat()
             drawable.setStroke(
                 if (focused) ui.dp(2) else 0,
