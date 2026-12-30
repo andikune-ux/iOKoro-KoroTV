@@ -1161,11 +1161,15 @@ class MainActivity : Activity() {
         if (playerFullscreen || !::playerPanel.isInitialized) return
         playerFullscreen = true
         rootLayout.layoutTransition = android.animation.LayoutTransition().apply {
-            enableTransitionType(android.animation.LayoutTransition.CHANGING)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+                enableTransitionType(android.animation.LayoutTransition.CHANGING)
+            }
             setDuration(220L)
         }
         body.layoutTransition = android.animation.LayoutTransition().apply {
-            enableTransitionType(android.animation.LayoutTransition.CHANGING)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+                enableTransitionType(android.animation.LayoutTransition.CHANGING)
+            }
             setDuration(220L)
         }
         headerView.visibility = View.GONE
