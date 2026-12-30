@@ -997,7 +997,7 @@ class MainActivity : Activity() {
         val viewportTop = scroll.scrollY
         val viewportBottom = viewportTop + scroll.height
         for (index in 0 until container.childCount) {
-            val row = container.getChildAt(index)
+            val row = container.getChildAt(index) as? ViewGroup ?: continue
             if (row.bottom < viewportTop || row.top > viewportBottom) continue
             val image = row.getChildAt(0) as? ImageView ?: continue
             loadThumbnail(image.tag as? String, image)
