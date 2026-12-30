@@ -52,7 +52,7 @@ private const val KEY_UI_SCALE = "developer_ui_scale"
 private const val MAX_THUMBNAIL_CACHE_BYTES = 24L * 1024L * 1024L
 
 class MainActivity : Activity() {
-    private val karaokeProvider = NewPipeKaraokeSearchProvider()
+    private val karaokeProvider by lazy { NewPipeKaraokeSearchProvider(applicationContext) }
     private lateinit var database: KaraokeDatabase
     private lateinit var ui: ResponsiveUi
     private lateinit var updateChecker: UpdateChecker
