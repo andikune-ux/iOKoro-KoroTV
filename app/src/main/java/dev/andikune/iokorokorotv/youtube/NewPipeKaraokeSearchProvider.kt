@@ -109,18 +109,24 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         searchTask = searchCoordinator.submit {
             val result = runCatching {
                 initializeExtractor()
-                val tasks = terms.mapIndexed { index, term ->
+                val completion = java.util.concurrent.ExecutorCompletionService<
+                    Pair<Int, Result<List<KaraokeSearchResult>>>
+                >(searchExecutor)
+                val submitted = mutableListOf<Future<Pair<Int, Result<List<KaraokeSearchResult>>>>>()
+
+                // Jalankan semua variasi secara paralel, tetapi konsumsi hasil sesuai
+                // urutan selesai agar hasil tercepat langsung sampai ke layar.
+                terms.forEachIndexed { index, term ->
                     check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
                         "Pencarian dibatalkan."
                     }
-                    val task = searchExecutor.submit<Pair<Int, Result<List<KaraokeSearchResult>>>> {
+                    val task = completion.submit<Pair<Int, Result<List<KaraokeSearchResult>>>> {
                         val termResult = runCatching {
                             check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
                             val service = NewPipe.getService("YouTube")
                             val handler = service.searchQHFactory.fromQuery(term, emptyList(), "")
                             val extractor = service.getSearchExtractor(handler)
                             extractor.fetchPage()
-                            // Halaman pertama dari setiap variasi cukup untuk menampilkan hasil awal.
                             extractor.initialPage.items.asSequence()
                                 .filter { it.infoType.name == "STREAM" }
                                 .map { item ->
@@ -139,33 +145,53 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                         }
                         index to termResult
                     }
+                    submitted.add(task)
                     synchronized(searchTasks) {
                         if (searchGeneration.get() == generation) searchTasks.add(task)
                         else task.cancel(true)
                     }
-                    task
                 }
 
-                val orderedResults = tasks.map { it.get() }.sortedBy { it.first }
+                val merged = LinkedHashMap<String, Pair<Int, KaraokeSearchResult>>()
+                val failures = mutableListOf<Throwable>()
+                var successfulTerms = 0
+                repeat(submitted.size) {
+                    check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                        "Pencarian dibatalkan."
+                    }
+                    val (termIndex, termResult) = completion.take().get()
+                    termResult.fold(
+                        onSuccess = { items ->
+                            successfulTerms++
+                            items.forEach { item ->
+                                val existing = merged[item.videoId]
+                                if (existing == null ||
+                                    item.matchType.ordinal < existing.second.matchType.ordinal) {
+                                    merged[item.videoId] = termIndex to item
+                                }
+                            }
+                            if (merged.isNotEmpty()) {
+                                val snapshot = merged.values
+                                    .sortedWith(compareBy<Pair<Int, KaraokeSearchResult>>(
+                                        { it.second.matchType.ordinal },
+                                        { it.first }
+                                    ))
+                                    .map { it.second }
+                                // Callback parsial: UI dapat menampilkan video tanpa menunggu
+                                // tiga variasi pencarian lainnya selesai.
+                                callback(Result.success(snapshot))
+                            }
+                        },
+                        onFailure = { error -> failures.add(error) }
+                    )
+                }
+
                 check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
                     "Pencarian dibatalkan."
                 }
-                val successfulResults = orderedResults.mapNotNull { (termIndex, termResult) ->
-                    termResult.getOrNull()?.let { termIndex to it }
-                }
-                if (successfulResults.isEmpty()) {
-                    throw orderedResults.firstNotNullOfOrNull { it.second.exceptionOrNull() }
+                if (successfulTerms == 0) {
+                    throw failures.firstOrNull()
                         ?: IllegalStateException("YouTube tidak mengembalikan hasil pencarian.")
-                }
-                val merged = LinkedHashMap<String, Pair<Int, KaraokeSearchResult>>()
-                successfulResults.forEach { (termIndex, items) ->
-                    items.forEach { item ->
-                        val existing = merged[item.videoId]
-                        if (existing == null ||
-                            item.matchType.ordinal < existing.second.matchType.ordinal) {
-                            merged[item.videoId] = termIndex to item
-                        }
-                    }
                 }
                 merged.values
                     .sortedWith(compareBy<Pair<Int, KaraokeSearchResult>>(
@@ -187,7 +213,9 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                     searchCache[cacheKey] = System.currentTimeMillis() to result.getOrThrow()
                 }
             }
-            callback(result)
+            // Kirim hasil akhir hanya bila gagal total atau tidak ada hasil parsial.
+            // Jika sudah ada hasil, snapshot terakhir yang dikirim di atas sudah final.
+            if (result.isFailure) callback(result)
             synchronized(searchTasks) { searchTasks.clear() }
         }
     }
