@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.graphics.Color
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -704,7 +705,7 @@ class MainActivity : Activity() {
         val focusBorderOverlay = DpadFocusBorderOverlay(this).apply {
             isClickable = false
             isFocusable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            ViewCompat.setImportantForAccessibility(this, ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_NO)
         }
         host.addView(focusBorderOverlay, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
