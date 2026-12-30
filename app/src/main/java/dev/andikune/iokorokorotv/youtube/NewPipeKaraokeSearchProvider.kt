@@ -43,7 +43,7 @@ data class ResolvedKaraokeStream(
  */
 class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : KaraokeSearchProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val searchCoordinator: ExecutorService = Executors.newSingleThreadExecutor()
+    private val searchCoordinator: ExecutorService = Executors.newCachedThreadPool()
     private val searchExecutor: ExecutorService = Executors.newFixedThreadPool(3)
     private val searchGeneration = AtomicInteger(0)
     private val searchTasks = java.util.Collections.synchronizedList(mutableListOf<Future<*>>())
@@ -95,106 +95,26 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         cancelSearch()
         val generation = searchGeneration.incrementAndGet()
         val cacheKey = query.trim().toLowerCase(Locale.ROOT)
-        val cached = synchronized(searchCache) { searchCache[cacheKey] }
-        if (cached != null && System.currentTimeMillis() - cached.first < SEARCH_CACHE_TTL_MS) {
-            callback(Result.success(cached.second))
-            return
-        }
         val terms = KaraokeQuery.build(query)
         if (terms.isEmpty()) {
             callback(Result.success(emptyList()))
             return
         }
 
+        // Cache memory is checked first, then persistent cache. Cached results are
+        // emitted immediately while a fresh network search continues in background.
+        val memoryCached = synchronized(searchCache) { searchCache[cacheKey] }
+            ?.takeIf { System.currentTimeMillis() - it.first < SEARCH_CACHE_TTL_MS }?.second
+        val cached = memoryCached ?: readPersistentSearchCache(cacheKey)
+        var hasEmittedResults = cached != null
+        if (cached != null) callback(Result.success(cached))
+
         searchTask = searchCoordinator.submit {
-            var hasEmittedResults = false
-            val result = runCatching {
-                initializeExtractor()
-                val completion = java.util.concurrent.ExecutorCompletionService<
-                    Pair<Int, Result<List<KaraokeSearchResult>>>
-                >(searchExecutor)
-                val submitted = mutableListOf<Future<Pair<Int, Result<List<KaraokeSearchResult>>>>>()
+            val merged = LinkedHashMap<String, Pair<Int, KaraokeSearchResult>>()
+            val failures = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+            var successfulTerms = 0
 
-                // Jalankan semua variasi secara paralel, tetapi konsumsi hasil sesuai
-                // urutan selesai agar hasil tercepat langsung sampai ke layar.
-                terms.forEachIndexed { index, term ->
-                    check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
-                        "Pencarian dibatalkan."
-                    }
-                    val task = completion.submit {
-                        val termResult = runCatching {
-                            check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
-                            val service = NewPipe.getService("YouTube")
-                            val handler = service.searchQHFactory.fromQuery(term, emptyList(), "")
-                            val extractor = service.getSearchExtractor(handler)
-                            extractor.fetchPage()
-                            extractor.initialPage.items.asSequence()
-                                .filter { it.infoType.name == "STREAM" }
-                                .map { item ->
-                                    KaraokeSearchResult(
-                                        videoId = item.url,
-                                        title = item.name,
-                                        channelName = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
-                                            ?.uploaderName.orEmpty(),
-                                        thumbnailUrl = item.thumbnails.firstOrNull()?.url,
-                                        durationSeconds = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
-                                            ?.duration ?: 0L,
-                                        matchType = KaraokeQuery.classify(item.name)
-                                    )
-                                }
-                                .toList()
-                        }
-                        index to termResult
-                    }
-                    submitted.add(task)
-                    synchronized(searchTasks) {
-                        if (searchGeneration.get() == generation) searchTasks.add(task)
-                        else task.cancel(true)
-                    }
-                }
-
-                val merged = LinkedHashMap<String, Pair<Int, KaraokeSearchResult>>()
-                val failures = mutableListOf<Throwable>()
-                var successfulTerms = 0
-                repeat(submitted.size) {
-                    check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
-                        "Pencarian dibatalkan."
-                    }
-                    val (termIndex, termResult) = completion.take().get()
-                    termResult.fold(
-                        onSuccess = { items ->
-                            successfulTerms++
-                            items.forEach { item ->
-                                val existing = merged[item.videoId]
-                                if (existing == null ||
-                                    item.matchType.ordinal < existing.second.matchType.ordinal) {
-                                    merged[item.videoId] = termIndex to item
-                                }
-                            }
-                            if (merged.isNotEmpty()) {
-                                val snapshot = merged.values
-                                    .sortedWith(compareBy<Pair<Int, KaraokeSearchResult>>(
-                                        { it.second.matchType.ordinal },
-                                        { it.first }
-                                    ))
-                                    .map { it.second }
-                                // Callback parsial: UI dapat menampilkan video tanpa menunggu
-                                // tiga variasi pencarian lainnya selesai.
-                                callback(Result.success(snapshot))
-                                hasEmittedResults = true
-                            }
-                        },
-                        onFailure = { error -> failures.add(error) }
-                    )
-                }
-
-                check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
-                    "Pencarian dibatalkan."
-                }
-                if (successfulTerms == 0) {
-                    throw failures.firstOrNull()
-                        ?: IllegalStateException("YouTube tidak mengembalikan hasil pencarian.")
-                }
+            fun snapshot(): List<KaraokeSearchResult> = synchronized(merged) {
                 merged.values
                     .sortedWith(compareBy<Pair<Int, KaraokeSearchResult>>(
                         { it.second.matchType.ordinal },
@@ -203,23 +123,185 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                     .map { it.second }
             }
 
-            if (searchGeneration.get() != generation || Thread.currentThread().isInterrupted) {
-                return@submit
-            }
-            if (result.isSuccess) {
-                synchronized(searchCache) {
-                    if (!searchCache.containsKey(cacheKey) && searchCache.size >= MAX_CACHED_QUERIES) {
-                        val oldestKey = searchCache.entries.minByOrNull { it.value.first }?.key
-                        if (oldestKey != null) searchCache.remove(oldestKey)
-                    }
-                    searchCache[cacheKey] = System.currentTimeMillis() to result.getOrThrow()
+            fun emitIfCurrent(items: List<KaraokeSearchResult>) {
+                if (searchGeneration.get() != generation || Thread.currentThread().isInterrupted) return
+                if (items.isNotEmpty()) {
+                    callback(Result.success(items))
+                    hasEmittedResults = true
                 }
             }
-            // Pastikan keadaan kosong atau kegagalan juga menutup indikator pencarian.
-            // Jika snapshot parsial sudah tampil, tidak perlu menggambar ulang hasil yang sama.
-            if (result.isFailure || !hasEmittedResults) callback(result)
-            synchronized(searchTasks) { searchTasks.clear() }
+
+            try {
+                initializeExtractor()
+                check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                    "Pencarian dibatalkan."
+                }
+
+                // Prioritaskan satu query utama agar hasil pertama tidak menunggu
+                // tiga variasi pencarian tambahan.
+                val primaryResult = runCatching { fetchSearchTerm(terms.first()) }
+                primaryResult.fold(
+                    onSuccess = { items ->
+                        successfulTerms++
+                        synchronized(merged) {
+                            items.forEach { item -> merged[item.videoId] = 0 to item }
+                        }
+                        emitIfCurrent(snapshot())
+                    },
+                    onFailure = { error -> failures.add(error) }
+                )
+
+                check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                    "Pencarian dibatalkan."
+                }
+
+                // Variasi tambahan baru dijalankan setelah query utama selesai.
+                // Hasilnya digabung segera saat masing-masing permintaan selesai.
+                val extraTerms = terms.drop(1)
+                if (extraTerms.isNotEmpty()) {
+                    val completion = java.util.concurrent.ExecutorCompletionService<
+                        Pair<Int, Result<List<KaraokeSearchResult>>>
+                    >(searchExecutor)
+                    val submitted = mutableListOf<Future<Pair<Int, Result<List<KaraokeSearchResult>>>>>() 
+                    extraTerms.forEachIndexed { index, term ->
+                        check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                            "Pencarian dibatalkan."
+                        }
+                        val task = completion.submit {
+                            (index + 1) to runCatching { fetchSearchTerm(term) }
+                        }
+                        submitted.add(task)
+                        synchronized(searchTasks) {
+                            if (searchGeneration.get() == generation) searchTasks.add(task)
+                            else task.cancel(true)
+                        }
+                    }
+
+                    repeat(submitted.size) {
+                        check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                            "Pencarian dibatalkan."
+                        }
+                        val (termIndex, termResult) = completion.take().get()
+                        termResult.fold(
+                            onSuccess = { items ->
+                                successfulTerms++
+                                synchronized(merged) {
+                                    items.forEach { item ->
+                                        val existing = merged[item.videoId]
+                                        if (existing == null || item.matchType.ordinal < existing.second.matchType.ordinal) {
+                                            merged[item.videoId] = termIndex to item
+                                        }
+                                    }
+                                }
+                                emitIfCurrent(snapshot())
+                            },
+                            onFailure = { error -> failures.add(error) }
+                        )
+                    }
+                    synchronized(searchTasks) { searchTasks.removeAll(submitted.toSet()) }
+                }
+
+                check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                    "Pencarian dibatalkan."
+                }
+                val finalItems = snapshot()
+                if (successfulTerms == 0) {
+                    throw failures.firstOrNull()
+                        ?: IllegalStateException("YouTube tidak mengembalikan hasil pencarian.")
+                }
+
+                if (finalItems.isNotEmpty()) {
+                    synchronized(searchCache) {
+                        if (!searchCache.containsKey(cacheKey) && searchCache.size >= MAX_CACHED_QUERIES) {
+                            val oldestKey = searchCache.entries.minByOrNull { it.value.first }?.key
+                            if (oldestKey != null) searchCache.remove(oldestKey)
+                        }
+                        searchCache[cacheKey] = System.currentTimeMillis() to finalItems
+                    }
+                    writePersistentSearchCache(cacheKey, finalItems)
+                    emitIfCurrent(finalItems)
+                } else if (!hasEmittedResults) {
+                    callback(Result.success(emptyList()))
+                }
+            } catch (error: Throwable) {
+                if (error !is InterruptedException &&
+                    searchGeneration.get() == generation &&
+                    !Thread.currentThread().isInterrupted &&
+                    !hasEmittedResults
+                ) {
+                    callback(Result.failure(error))
+                }
+            } finally {
+                synchronized(searchTasks) { searchTasks.removeAll { it.isDone || it.isCancelled } }
+            }
         }
+    }
+
+    private fun fetchSearchTerm(term: String): List<KaraokeSearchResult> {
+        val service = NewPipe.getService("YouTube")
+        val handler = service.searchQHFactory.fromQuery(term, emptyList(), "")
+        val extractor = service.getSearchExtractor(handler)
+        extractor.fetchPage()
+        return extractor.initialPage.items.asSequence()
+            .filter { it.infoType.name == "STREAM" }
+            .map { item ->
+                KaraokeSearchResult(
+                    videoId = item.url,
+                    title = item.name,
+                    channelName = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
+                        ?.uploaderName.orEmpty(),
+                    thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+                    durationSeconds = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
+                        ?.duration ?: 0L,
+                    matchType = KaraokeQuery.classify(item.name)
+                )
+            }
+            .distinctBy { it.videoId }
+            .toList()
+    }
+
+    private fun readPersistentSearchCache(key: String): List<KaraokeSearchResult>? {
+        val prefs = appContext?.getSharedPreferences(SEARCH_PREFS, Context.MODE_PRIVATE) ?: return null
+        val savedAt = prefs.getLong("${key}_time", 0L)
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > PERSISTENT_SEARCH_CACHE_TTL_MS) return null
+        val raw = prefs.getString("${key}_items", null) ?: return null
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id")
+                val title = item.optString("title")
+                if (id.isBlank() || title.isBlank()) return@mapNotNull null
+                KaraokeSearchResult(
+                    videoId = id,
+                    title = title,
+                    channelName = item.optString("channel"),
+                    thumbnailUrl = item.optString("thumbnail").takeIf { it.isNotBlank() },
+                    durationSeconds = item.optLong("duration").takeIf { it > 0L },
+                    matchType = runCatching { MatchType.valueOf(item.optString("matchType")) }
+                        .getOrDefault(MatchType.OTHER)
+                )
+            }.take(MAX_CACHED_SEARCH_RESULTS).takeIf { it.isNotEmpty() }
+        }.getOrNull()
+    }
+
+    private fun writePersistentSearchCache(key: String, items: List<KaraokeSearchResult>) {
+        val prefs = appContext?.getSharedPreferences(SEARCH_PREFS, Context.MODE_PRIVATE) ?: return
+        val array = JSONArray()
+        items.take(MAX_CACHED_SEARCH_RESULTS).forEach { item ->
+            array.put(JSONObject().apply {
+                put("id", item.videoId)
+                put("title", item.title)
+                put("channel", item.channelName)
+                put("thumbnail", item.thumbnailUrl ?: "")
+                put("duration", item.durationSeconds ?: 0L)
+                put("matchType", item.matchType.name)
+            })
+        }
+        prefs.edit()
+            .putString("${key}_items", array.toString())
+            .putLong("${key}_time", System.currentTimeMillis())
+            .apply()
     }
 
     /**
@@ -530,6 +612,9 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
 
     companion object {
         private const val SEARCH_CACHE_TTL_MS = 5 * 60 * 1000L
+        private const val PERSISTENT_SEARCH_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+        private const val MAX_CACHED_SEARCH_RESULTS = 60
+        private const val SEARCH_PREFS = "iokoro_search_cache"
         private const val STREAM_CACHE_TTL_MS = 150 * 1000L
         private const val MAX_CACHED_QUERIES = 30
         private const val MAX_CACHED_STREAMS = 24
