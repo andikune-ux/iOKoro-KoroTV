@@ -701,7 +701,19 @@ class MainActivity : Activity() {
         }
         gestureHost = host
         setContentView(host)
+        val focusBorderOverlay = DpadFocusBorderOverlay(this).apply {
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        host.addView(focusBorderOverlay, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
         focusActivityListener = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+            focusBorderOverlay.setFocusedView(
+                newFocus?.takeIf { isDescendantOf(it, host) }
+            )
             if (newFocus != null && ::playerPanel.isInitialized) {
                 // Perpindahan fokus akibat navigasi D-pad juga dihitung sebagai aktivitas.
                 playerPanel.registerUserActivity()
@@ -2030,6 +2042,69 @@ class MainActivity : Activity() {
     }
 }
 
+
+/**
+ * Border fokus global untuk kontrol yang menerima D-pad.
+ * Digambar sebagai overlay agar background/ripple asli setiap kontrol tetap utuh.
+ */
+private class DpadFocusBorderOverlay(context: android.content.Context) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3.2f * density
+        color = Color.argb(105, 184, 166, 255)
+        setShadowLayer(5.5f * density, 0f, 0f, Color.argb(105, 184, 166, 255))
+    }
+    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.7f * density
+        color = Color.argb(232, 255, 255, 255)
+    }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(13, 184, 166, 255)
+    }
+    private var focusedView: View? = null
+    private val targetLocation = IntArray(2)
+    private val overlayLocation = IntArray(2)
+    private val bounds = android.graphics.RectF()
+
+    init {
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+    }
+
+    fun setFocusedView(view: View?) {
+        focusedView = view?.takeIf {
+            it.isShown && it.isEnabled && it.width > 0 && it.height > 0
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val target = focusedView ?: return
+        if (!target.isShown || !target.isEnabled || target.width <= 0 || target.height <= 0) {
+            focusedView = null
+            return
+        }
+        target.getLocationOnScreen(targetLocation)
+        getLocationOnScreen(overlayLocation)
+        val left = (targetLocation[0] - overlayLocation[0]).toFloat()
+        val top = (targetLocation[1] - overlayLocation[1]).toFloat()
+        val inset = 1.4f * density
+        bounds.set(
+            left + inset,
+            top + inset,
+            left + target.width - inset,
+            top + target.height - inset
+        )
+        if (bounds.width() <= 0f || bounds.height() <= 0f) return
+        val radius = (target.height * 0.22f).coerceAtLeast(5f * density)
+        canvas.drawRoundRect(bounds, radius, radius, fillPaint)
+        canvas.drawRoundRect(bounds, radius, radius, outerPaint)
+        canvas.drawRoundRect(bounds, radius, radius, corePaint)
+    }
+}
 
 private class KoroGearIconView(context: android.content.Context) : View(context) {
     private val gearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
