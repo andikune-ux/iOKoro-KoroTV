@@ -374,6 +374,7 @@ class PersistentPlayerPanel(
                 })
             })
             KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
+            KoroMotion.bindPress(this)
             setOnClickListener { action() }
         }
 
