@@ -29,7 +29,7 @@ class ResponsiveUi(activity: Activity, userScale: Float = DEFAULT_SCALE) {
     val spacingScale: Float = scale
     val typographyScale: Float = scale
 
-    fun dp(value: Int): Int = (value * scale).roundToInt().coerceAtLeast(1)
+    fun dp(value: Int): Int = (value * density * scale).roundToInt().coerceAtLeast(1)
     fun gap(value: Int): Int = (value * spacingScale).roundToInt().coerceAtLeast(1)
     fun sp(value: Float): Float = (value * typographyScale).coerceAtLeast(8f)
     fun touchHeight(value: Int = 48): Int = dp(value.coerceAtLeast(52))
