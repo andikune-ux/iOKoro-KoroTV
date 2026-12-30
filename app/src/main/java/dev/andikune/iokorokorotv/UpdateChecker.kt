@@ -30,7 +30,10 @@ class UpdateChecker(private val activity: Activity) {
         isChecking = true
         executor.execute {
             val result = runCatching { fetchLatestRelease() }
-            prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
+            if (result.isSuccess) {
+                // Hanya pemeriksaan sukses yang memperbarui interval enam jam.
+                prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+            }
             mainHandler.post {
                 isChecking = false
                 if (activity.isFinishing) return@post
