@@ -80,6 +80,7 @@ class PersistentPlayerPanel(
     var onQueueItemSelected: ((QueueItem) -> Unit)? = null
     var onRequestFullscreen: (() -> Unit)? = null
     var onRequestExitFullscreen: (() -> Unit)? = null
+    var canAutoEnterFullscreen: (() -> Boolean)? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -91,7 +92,9 @@ class PersistentPlayerPanel(
                     wasPlaying = true
                     lastUserActivityAt = now
                 } else if (!fullscreenPresentation && !celebrationActive &&
+                    canAutoEnterFullscreen?.invoke() == true &&
                     now - lastUserActivityAt >= 5_000L) {
+                    // Jangan mengulang permintaan saat kondisi UI sedang berubah.
                     lastUserActivityAt = now
                     onRequestFullscreen?.invoke()
                 }
