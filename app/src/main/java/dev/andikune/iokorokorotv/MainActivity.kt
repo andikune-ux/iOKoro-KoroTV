@@ -141,8 +141,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         registerDownloadReceiver()
-        downloadPopupDismissed = false
-        restoreDownloadProgress()
+        restoreDownloadProgress(showTerminalPopup = false)
         if (::content.isInitialized) {
             when (activeSection) {
                 0 -> showHome()
@@ -168,7 +167,7 @@ class MainActivity : Activity() {
         downloadReceiverRegistered = true
     }
 
-    private fun restoreDownloadProgress() {
+    private fun restoreDownloadProgress(showTerminalPopup: Boolean = false) {
         val prefs = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
         val state = prefs.getString(UpdateDownloadService.KEY_STATE, UpdateDownloadService.STATE_IDLE) ?: UpdateDownloadService.STATE_IDLE
         if (state == UpdateDownloadService.STATE_IDLE) return
@@ -179,11 +178,21 @@ class MainActivity : Activity() {
             prefs.getInt(UpdateDownloadService.KEY_PERCENT, 0),
             prefs.getFloat(UpdateDownloadService.KEY_SPEED, 0f),
             prefs.getLong(UpdateDownloadService.KEY_ETA, -1L),
-            prefs.getString(UpdateDownloadService.KEY_MESSAGE, "Unduhan") ?: "Unduhan"
+            prefs.getString(UpdateDownloadService.KEY_MESSAGE, "Unduhan") ?: "Unduhan",
+            showTerminalPopup
         )
     }
 
-    private fun renderDownloadProgress(state: String, downloaded: Long, total: Long, percent: Int, speed: Float, eta: Long, message: String) {
+    private fun renderDownloadProgress(
+        state: String,
+        downloaded: Long,
+        total: Long,
+        percent: Int,
+        speed: Float,
+        eta: Long,
+        message: String,
+        showTerminalPopup: Boolean = true
+    ) {
         if (activityDestroyed || isFinishing) return
         val previousState = downloadCurrentState
         downloadCurrentState = state
@@ -192,13 +201,15 @@ class MainActivity : Activity() {
             previousState != UpdateDownloadService.STATE_PAUSED) {
             downloadPopupDismissed = false
         }
-        if ((state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED) &&
+        if (showTerminalPopup &&
+            (state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED) &&
             previousState != state) {
             downloadPopupDismissed = false
         }
         val active = state == UpdateDownloadService.STATE_DOWNLOADING || state == UpdateDownloadService.STATE_PAUSED
-        if (downloadDialog == null && !downloadPopupDismissed &&
-            (active || state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED)) {
+        val terminalEvent = showTerminalPopup &&
+            (state == UpdateDownloadService.STATE_COMPLETED || state == UpdateDownloadService.STATE_FAILED)
+        if (downloadDialog == null && !downloadPopupDismissed && (active || terminalEvent)) {
             createDownloadDialog()
         }
 
@@ -1753,7 +1764,7 @@ class MainActivity : Activity() {
         val updateState = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
             .getString(UpdateDownloadService.KEY_STATE, UpdateDownloadService.STATE_IDLE)
         if (updateState != null && updateState != UpdateDownloadService.STATE_IDLE) {
-            addActionCard("▣  Tampilkan progres unduhan") { downloadPopupDismissed = false; restoreDownloadProgress() }
+            addActionCard("▣  Tampilkan progres unduhan") { downloadPopupDismissed = false; restoreDownloadProgress(showTerminalPopup = true) }
         }
         if (!updateChecker.hasStorageAccess()) {
             addActionCard("Izin folder pembaruan") { updateChecker.requestStorageAccess() }
