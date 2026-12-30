@@ -5,28 +5,22 @@ import android.content.res.Configuration
 import kotlin.math.roundToInt
 
 /**
- * Uses one TV-sized UI baseline on every form factor.
- * The developer-mode zoom is a user-controlled multiplier, never an automatic
- * phone-specific compact layout.
+ * Satu baseline UI TV untuk semua perangkat.
+ * Semua ukuran komponen menggunakan kanvas 16:9 yang sama; ukuran layar hanya
+ * menentukan faktor fit kanvas, sedangkan pinch zoom menjadi faktor tambahan.
  */
 class ResponsiveUi(activity: Activity, userScale: Float = DEFAULT_SCALE) {
-    private val configuration = activity.resources.configuration
     private val density = activity.resources.displayMetrics.density
 
-    val widthDp: Int = configuration.screenWidthDp.takeIf { it > 0 }
-        ?: (activity.resources.displayMetrics.widthPixels / density).roundToInt()
-
-    val heightDp: Int = configuration.screenHeightDp.takeIf { it > 0 }
-        ?: (activity.resources.displayMetrics.heightPixels / density).roundToInt()
-
-    val smallestWidthDp: Int = configuration.smallestScreenWidthDp.takeIf { it > 0 }
-        ?: minOf(widthDp, heightDp)
+    val widthDp: Int = TV_CANVAS_WIDTH_DP
+    val heightDp: Int = TV_CANVAS_HEIGHT_DP
+    val smallestWidthDp: Int = minOf(widthDp, heightDp)
 
     val isTelevision: Boolean =
-        (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION ||
+        (activity.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION ||
             activity.packageManager.hasSystemFeature("android.software.leanback")
 
-    // All devices use the TV layout; no automatic compact-phone rearrangement.
+    // Tidak ada layout ringkas khusus HP. HP dan TV memakai komposisi yang sama.
     val isCompactPhone: Boolean = false
     val isNarrowPhone: Boolean = false
     val isShortWindow: Boolean = false
@@ -52,6 +46,10 @@ class ResponsiveUi(activity: Activity, userScale: Float = DEFAULT_SCALE) {
     val entranceDurationMs: Long = 300L
 
     companion object {
+        // 960 x 540 dp adalah kanvas TV 16:9 untuk acuan desain 1920 x 1080.
+        const val TV_CANVAS_WIDTH_DP = 960
+        const val TV_CANVAS_HEIGHT_DP = 540
+
         const val DEFAULT_SCALE = 1.0f
         const val MIN_SCALE = 0.75f
         const val MAX_SCALE = 1.35f
@@ -62,6 +60,24 @@ class ResponsiveUi(activity: Activity, userScale: Float = DEFAULT_SCALE) {
         fun normalizeScale(value: Float): Float =
             (value.takeIf { it.isFinite() } ?: DEFAULT_SCALE).coerceIn(MIN_SCALE, MAX_SCALE)
 
+        /** Faktor fit agar seluruh kanvas terlihat tanpa terpotong. */
+        fun calculateFitScale(
+            viewportWidthPx: Int,
+            viewportHeightPx: Int,
+            canvasWidthPx: Int,
+            canvasHeightPx: Int
+        ): Float {
+            if (viewportWidthPx <= 0 || viewportHeightPx <= 0 ||
+                canvasWidthPx <= 0 || canvasHeightPx <= 0
+            ) return 1f
+            return minOf(
+                viewportWidthPx.toFloat() / canvasWidthPx,
+                viewportHeightPx.toFloat() / canvasHeightPx
+            )
+        }
+
+        // Dipertahankan untuk kompatibilitas pemanggil lama; ukuran perangkat
+        // tidak lagi menghasilkan skala layout khusus HP.
         internal fun calculateScale(widthDp: Int, heightDp: Int, isTelevision: Boolean): Float =
             DEFAULT_SCALE
     }
