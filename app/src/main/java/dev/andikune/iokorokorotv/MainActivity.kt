@@ -833,8 +833,10 @@ class MainActivity : Activity() {
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         lateinit var searchButton: Button
         fun setSearchExpanded(expanded: Boolean, focusInput: Boolean = false) {
+            // Ikon Search tetap terlihat sepanjang halaman Home aktif,
+            // baik input sedang terbuka maupun mengecil.
+            searchIcon.visibility = View.VISIBLE
             if (expanded) {
-                searchIcon.visibility = View.GONE
                 input.visibility = View.VISIBLE
                 input.alpha = 1f
                 if (focusInput) {
@@ -849,7 +851,6 @@ class MainActivity : Activity() {
                     ?.hideSoftInputFromWindow(input.windowToken, 0)
                 input.clearFocus()
                 input.visibility = View.GONE
-                searchIcon.visibility = View.VISIBLE
             }
         }
         fun collapseIfFocusMovedAway() {
