@@ -42,6 +42,7 @@ class PersistentPlayerPanel(
     private var fullscreenPresentation = false
     private var celebrationActive = false
     private var lastUserActivityAt = android.os.SystemClock.elapsedRealtime()
+    private var wasPlaying = false
     private var originalPadding = intArrayOf(0, 0, 0, 0)
     private val upcomingQueuePanel = LinearLayout(context).apply {
         orientation = VERTICAL
@@ -78,9 +79,13 @@ class PersistentPlayerPanel(
         override fun run() {
             if (released) return
             if (playback.isPlaying()) {
-                if (!fullscreenPresentation && !celebrationActive &&
-                    android.os.SystemClock.elapsedRealtime() - lastUserActivityAt >= 5_000L) {
-                    lastUserActivityAt = android.os.SystemClock.elapsedRealtime()
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (!wasPlaying) {
+                    wasPlaying = true
+                    lastUserActivityAt = now
+                } else if (!fullscreenPresentation && !celebrationActive &&
+                    now - lastUserActivityAt >= 5_000L) {
+                    lastUserActivityAt = now
                     onRequestFullscreen?.invoke()
                 }
                 statusLabel.text = "SEDANG DIPUTAR  •  " + formatTime(playback.positionMs()) +
@@ -109,6 +114,7 @@ class PersistentPlayerPanel(
                         }).start()
                 }
             } else {
+                wasPlaying = false
                 playButton.text = if (ui.isCompactPhone) "▶" else "▶  PUTAR"
             }
             handler.postDelayed(this, 500L)
