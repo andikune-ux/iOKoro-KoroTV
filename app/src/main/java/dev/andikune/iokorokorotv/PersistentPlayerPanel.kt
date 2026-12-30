@@ -37,6 +37,12 @@ class PersistentPlayerPanel(
     private val handler = Handler(Looper.getMainLooper())
     private var released = false
     private var playbackErrorHandler: ((String) -> Unit)? = null
+    private lateinit var videoFrame: FrameLayout
+    private lateinit var detailsPanel: LinearLayout
+    private var fullscreenPresentation = false
+    private var celebrationActive = false
+    private var lastUserActivityAt = android.os.SystemClock.elapsedRealtime()
+    private var originalPadding = intArrayOf(0, 0, 0, 0)
     private val upcomingQueuePanel = LinearLayout(context).apply {
         orientation = VERTICAL
         setPadding(ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(4), ui.dp(if (ui.isCompactPhone) 8 else 14), ui.dp(4))
@@ -65,11 +71,18 @@ class PersistentPlayerPanel(
     var onNext: (() -> Unit)? = null
     var onPlaybackCompleted: (() -> Unit)? = null
     var onQueueItemSelected: ((QueueItem) -> Unit)? = null
+    var onRequestFullscreen: (() -> Unit)? = null
+    var onRequestExitFullscreen: (() -> Unit)? = null
 
     private val ticker = object : Runnable {
         override fun run() {
             if (released) return
             if (playback.isPlaying()) {
+                if (!fullscreenPresentation && !celebrationActive &&
+                    android.os.SystemClock.elapsedRealtime() - lastUserActivityAt >= 5_000L) {
+                    lastUserActivityAt = android.os.SystemClock.elapsedRealtime()
+                    onRequestFullscreen?.invoke()
+                }
                 statusLabel.text = "SEDANG DIPUTAR  •  " + formatTime(playback.positionMs()) +
                     " / " + formatTime(playback.durationMs())
                 playButton.text = if (ui.isCompactPhone) "Ⅱ" else "Ⅱ  JEDA"
@@ -112,11 +125,12 @@ class PersistentPlayerPanel(
         ).apply { cornerRadius = ui.dp(22).toFloat() })
         descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
 
-        val videoFrame = object : FrameLayout(context) {
+        videoFrame = object : FrameLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val measuredWidth = MeasureSpec.getSize(widthMeasureSpec)
                 val desiredHeight = (measuredWidth * 9f / 16f).toInt()
-                val resolvedHeight = resolveSize(desiredHeight, heightMeasureSpec)
+                val resolvedHeight = if (fullscreenPresentation && MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY)
+                    MeasureSpec.getSize(heightMeasureSpec) else resolveSize(desiredHeight, heightMeasureSpec)
                 setMeasuredDimension(measuredWidth, resolvedHeight)
                 val childWidth = MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY)
                 val childHeight = MeasureSpec.makeMeasureSpec(resolvedHeight, MeasureSpec.EXACTLY)
@@ -139,6 +153,10 @@ class PersistentPlayerPanel(
             contentDescription = "Video karaoke"
         }
         videoFrame.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        videoFrame.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN || event.actionMasked == android.view.MotionEvent.ACTION_UP) registerUserActivity()
+            false
+        }
         welcomeView = WelcomeAnimationView(context, ui).apply {
             isFocusable = false
             isFocusableInTouchMode = false
@@ -160,7 +178,7 @@ class PersistentPlayerPanel(
         addView(videoFrame, LayoutParams(-1, -2))
         playback.attach(surface)
 
-        val detailsPanel = LinearLayout(context).apply {
+        detailsPanel = LinearLayout(context).apply {
             orientation = VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             if (ui.isCompactPhone) {
@@ -260,6 +278,8 @@ class PersistentPlayerPanel(
             post {
                 if (!released) {
                     keepScreenOn = false
+                    celebrationActive = true
+                    if (fullscreenPresentation) onRequestExitFullscreen?.invoke()
                     onPlaybackCompleted?.invoke()
                 }
             }
@@ -355,8 +375,48 @@ class PersistentPlayerPanel(
         }
     }
 
+    fun registerUserActivity() {
+        lastUserActivityAt = android.os.SystemClock.elapsedRealtime()
+    }
+
+    fun setCelebrationActive(active: Boolean) {
+        celebrationActive = active
+        registerUserActivity()
+    }
+
+    fun setFullscreenPresentation(enabled: Boolean) {
+        if (fullscreenPresentation == enabled) return
+        fullscreenPresentation = enabled
+        if (enabled) {
+            originalPadding = intArrayOf(paddingLeft, paddingTop, paddingRight, paddingBottom)
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(Color.BLACK)
+            for (index in 1 until childCount) getChildAt(index).visibility = View.GONE
+            detailsPanel.visibility = View.GONE
+            videoFrame.layoutParams = LayoutParams(-1, -1)
+            isFocusable = true
+            isFocusableInTouchMode = true
+        } else {
+            setPadding(originalPadding[0], originalPadding[1], originalPadding[2], originalPadding[3])
+            setBackgroundDrawable(android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(KoroTheme.header, KoroTheme.surface)
+            ).apply { cornerRadius = ui.dp(22).toFloat() })
+            for (index in 1 until childCount) getChildAt(index).visibility = View.VISIBLE
+            detailsPanel.visibility = if (ui.isCompactPhone) View.VISIBLE else View.VISIBLE
+            videoFrame.layoutParams = LayoutParams(-1, -2)
+            isFocusable = false
+            isFocusableInTouchMode = false
+            registerUserActivity()
+        }
+        requestLayout()
+    }
+
+    fun isFullscreenPresentation(): Boolean = fullscreenPresentation
+
     fun showLoading(title: String, channel: String, message: String = "MENGAMBIL STREAM VIDEO…") {
         keepScreenOn = true
+        if (fullscreenPresentation) onRequestExitFullscreen?.invoke()
         titleLabel.text = title
         channelLabel.text = channel
         statusLabel.text = message
@@ -388,6 +448,8 @@ class PersistentPlayerPanel(
         videoDashManifest: String? = null,
         audioDashManifest: String? = null
     ) {
+        if (fullscreenPresentation) onRequestExitFullscreen?.invoke()
+        setCelebrationActive(false)
         showLoading(title, channel, "MENYIAPKAN PEMUTARAN…")
         playbackErrorHandler = onPlaybackError
         playback.play(url, audioStreamUrl, videoMimeType, audioMimeType, videoDashManifest, audioDashManifest)

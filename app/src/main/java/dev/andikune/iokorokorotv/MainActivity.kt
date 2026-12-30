@@ -55,6 +55,10 @@ class MainActivity : Activity() {
     private val accent = KoroTheme.accent
     private lateinit var content: LinearLayout
     private lateinit var body: LinearLayout
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var headerView: LinearLayout
+    private lateinit var homeScroll: ScrollView
+    private var playerFullscreen = false
     private var gestureHost: DeveloperGestureFrameLayout? = null
     private lateinit var playerPanel: PersistentPlayerPanel
     private var recommendationContainer: LinearLayout? = null
@@ -501,6 +505,7 @@ class MainActivity : Activity() {
             isFocusable = true
             isFocusableInTouchMode = true
         }
+        rootLayout = root
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -585,6 +590,7 @@ class MainActivity : Activity() {
         header.addView(settingsIcon, LinearLayout.LayoutParams(ui.dp(50), ui.touchHeight(50)).apply {
             leftMargin = ui.dp(6)
         })
+        headerView = header
         root.addView(header, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         body = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -595,6 +601,8 @@ class MainActivity : Activity() {
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
         playerPanel.onPlaybackCompleted = { showKaraokeCelebration() }
+        playerPanel.onRequestFullscreen = { enterPlayerFullscreen() }
+        playerPanel.onRequestExitFullscreen = { exitPlayerFullscreen() }
         playerPanel.onQueueItemSelected = { selected ->
             showVideoActionDialog(
                 KaraokeSearchResult(selected.videoId, selected.title, selected.channel, null, null,
@@ -623,6 +631,7 @@ class MainActivity : Activity() {
 
             override fun onChildViewRemoved(parent: View?, child: View?) = Unit
         })
+        homeScroll = scroll
         scroll.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         body.addView(scroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, ui.contentWeight))
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -1147,8 +1156,42 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun enterPlayerFullscreen() {
+        if (playerFullscreen || !::playerPanel.isInitialized) return
+        playerFullscreen = true
+        rootLayout.layoutTransition = android.animation.LayoutTransition().apply {
+            enableTransitionType(android.animation.LayoutTransition.CHANGING)
+            setDuration(220L)
+        }
+        headerView.visibility = View.GONE
+        homeScroll.visibility = View.GONE
+        body.orientation = LinearLayout.VERTICAL
+        playerPanel.setFullscreenPresentation(true)
+        playerPanel.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        body.requestLayout()
+        playerPanel.requestFocus()
+    }
+
+    private fun exitPlayerFullscreen() {
+        if (!playerFullscreen || !::playerPanel.isInitialized) return
+        playerFullscreen = false
+        headerView.visibility = View.VISIBLE
+        homeScroll.visibility = View.VISIBLE
+        body.orientation = LinearLayout.HORIZONTAL
+        playerPanel.setFullscreenPresentation(false)
+        playerPanel.layoutParams = LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.MATCH_PARENT, ui.playerWeight
+        )
+        body.requestLayout()
+    }
+
     private fun showKaraokeCelebration() {
         if (activityDestroyed || isFinishing || celebrationDialog != null) return
+        playerPanel.setCelebrationActive(true)
+        if (playerFullscreen) exitPlayerFullscreen()
         val messages = listOf(
             "Luar biasa!",
             "Penampilan yang hebat!",
@@ -1171,10 +1214,14 @@ class MainActivity : Activity() {
             messages[kotlin.random.Random.nextInt(messages.size)],
             onRestart = {
                 celebrationDialog = null
+                exitPlayerFullscreen()
+                playerPanel.setCelebrationActive(false)
                 if (currentItem != null) resolveAndPlay(currentItem)
             },
             onNext = {
                 celebrationDialog = null
+                exitPlayerFullscreen()
+                playerPanel.setCelebrationActive(false)
                 playCelebrationNext()
             }
         )
@@ -1629,6 +1676,14 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && ::playerPanel.isInitialized) {
+            playerPanel.registerUserActivity()
+            if (playerFullscreen && (event.keyCode == KeyEvent.KEYCODE_BACK ||
+                    event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER)) {
+                exitPlayerFullscreen()
+                return true
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN && ::body.isInitialized && ::playerPanel.isInitialized) {
             val focused = currentFocus
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
@@ -1717,11 +1772,16 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
+        if (playerFullscreen) {
+            exitPlayerFullscreen()
+            return
+        }
         handleBackRequest()
     }
 
     override fun onDestroy() {
         activityDestroyed = true
+        if (playerFullscreen) exitPlayerFullscreen()
         if (downloadReceiverRegistered) {
             runCatching { unregisterReceiver(downloadReceiver) }
             downloadReceiverRegistered = false
