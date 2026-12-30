@@ -721,6 +721,13 @@ class MainActivity : Activity() {
             }
         }
         root.viewTreeObserver.addOnGlobalFocusChangeListener(focusActivityListener)
+        // Redraw border whenever any nested list scrolls; this keeps its bounds aligned.
+        host.viewTreeObserver.addOnScrollChangedListener {
+            focusBorderOverlay.invalidate()
+        }
+        host.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            focusBorderOverlay.invalidate()
+        }
         playerPanel.attachUpcomingPreviewToScreen(tvCanvas)
         showHome()
         navItems.firstOrNull()?.requestFocus()
@@ -2148,7 +2155,6 @@ private class DpadFocusBorderOverlay(context: android.content.Context) : View(co
         style = Paint.Style.STROKE
         strokeWidth = 2.6f * density
         color = Color.argb(92, 184, 166, 255)
-        setShadowLayer(3.5f * density, 0f, 0f, Color.argb(82, 184, 166, 255))
     }
     private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -2160,50 +2166,76 @@ private class DpadFocusBorderOverlay(context: android.content.Context) : View(co
         color = Color.argb(10, 184, 166, 255)
     }
     private var focusedView: View? = null
+    private var targetLayoutListener: View.OnLayoutChangeListener? = null
     private val targetVisibleRect = android.graphics.Rect()
     private val overlayLocation = IntArray(2)
     private val bounds = android.graphics.RectF()
 
     init {
-        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        // Keep drawing on the normal hardware-accelerated canvas. A cached software
+        // layer plus a shadow can leave stale pixels when the focused row is scrolled.
+        setLayerType(View.LAYER_TYPE_NONE, null)
+        visibility = View.INVISIBLE
+        isClickable = false
+        isFocusable = false
     }
 
     fun setFocusedView(view: View?) {
-        focusedView = view?.takeIf {
-            it.isShown && it.isEnabled && it.width > 0 && it.height > 0
+        val next = view?.takeIf {
+            it !== this && it.isShown && it.isEnabled && it.width > 0 && it.height > 0
         }
+        if (focusedView === next) {
+            invalidate()
+            return
+        }
+
+        focusedView?.let { previous ->
+            targetLayoutListener?.let(previous::removeOnLayoutChangeListener)
+        }
+        focusedView = next
+        targetLayoutListener = next?.let {
+            View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> invalidate() }
+                .also(it::addOnLayoutChangeListener)
+        }
+        visibility = if (next == null) View.INVISIBLE else View.VISIBLE
+        // Full invalidation clears the previous border rectangle as well as drawing
+        // the new one, including after a focus change or a list scroll.
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val target = focusedView ?: return
-        if (!target.isShown || !target.isEnabled || target.width <= 0 || target.height <= 0) {
-            focusedView = null
+        val target = focusedView
+        if (target == null || !target.isShown || !target.isEnabled ||
+            target.width <= 0 || target.height <= 0 || !target.getGlobalVisibleRect(targetVisibleRect)
+        ) {
+            if (target != null) setFocusedView(null)
             return
         }
-        // Gunakan batas global agar ukuran dan posisi mengikuti skala kanvas TV.
-        if (!target.getGlobalVisibleRect(targetVisibleRect)) return
-        getLocationOnScreen(overlayLocation)
 
+        getLocationOnScreen(overlayLocation)
         val scaleY = targetVisibleRect.height().toFloat() / target.height.toFloat()
         val left = (targetVisibleRect.left - overlayLocation[0]).toFloat()
         val top = (targetVisibleRect.top - overlayLocation[1]).toFloat()
         val right = (targetVisibleRect.right - overlayLocation[0]).toFloat()
         val bottom = (targetVisibleRect.bottom - overlayLocation[1]).toFloat()
 
-        // Sisakan ruang untuk stroke agar garis tidak terpotong di tepi target.
         val inset = 2.0f * density * scaleY.coerceAtLeast(0.5f)
         bounds.set(left + inset, top + inset, right - inset, bottom - inset)
-        if (bounds.width() <= 0f || bounds.height() <= 0f) return
+        if (bounds.width() <= 0f || bounds.height() <= 0f) {
+            setFocusedView(null)
+            return
+        }
 
-        // Radius proporsional terhadap dimensi aktual; kompatibel dengan Android lama.
         val radius = (minOf(bounds.width(), bounds.height()) * 0.18f)
             .coerceIn(3.5f * density * scaleY, minOf(bounds.width(), bounds.height()) / 2f)
 
+        val saveCount = canvas.save()
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
         canvas.drawRoundRect(bounds, radius, radius, fillPaint)
         canvas.drawRoundRect(bounds, radius, radius, outerPaint)
         canvas.drawRoundRect(bounds, radius, radius, corePaint)
+        canvas.restoreToCount(saveCount)
     }
 }
 
