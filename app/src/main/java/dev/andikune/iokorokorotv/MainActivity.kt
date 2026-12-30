@@ -739,11 +739,16 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
         focusActivityListener = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
-            focusBorderOverlay.setFocusedView(
-                newFocus?.takeIf { isDescendantOf(it, host) }
-            )
+            val borderTarget = newFocus?.takeIf { candidate ->
+                isDescendantOf(candidate, host) &&
+                    candidate !== playerPanel &&
+                    !playerPanel.isVideoSurfaceFocusTarget(candidate) &&
+                    candidate.width < host.width * 0.90f &&
+                    candidate.height < host.height * 0.65f
+            }
+            focusBorderOverlay.setFocusedView(borderTarget)
             if (newFocus != null && ::playerPanel.isInitialized) {
-                // Perpindahan fokus akibat navigasi D-pad juga dihitung sebagai aktivitas.
+                // Perpindahan fokus tetap dihitung sebagai aktivitas, termasuk di pemutar.
                 playerPanel.registerUserActivity()
             }
         }
