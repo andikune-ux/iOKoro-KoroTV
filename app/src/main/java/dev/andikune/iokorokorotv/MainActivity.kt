@@ -473,7 +473,33 @@ class MainActivity : Activity() {
 
     private fun refreshQueueUi() {
         playerPanel.setUpcomingQueue(database.getQueue())
+        refreshUpcomingVideoPreview()
         if (activeSection == 1) showQueue()
+    }
+
+    private fun refreshUpcomingVideoPreview() {
+        if (!::playerPanel.isInitialized) return
+        val queuedItems = database.getQueue()
+        val activeNext = activeQueue.getOrNull(activeQueueIndex + 1)
+            ?.takeIf { candidate -> queuedItems.any { it.videoId == candidate.videoId } }
+        val queuedNext = activeNext ?: queuedItems.firstOrNull()
+        if (queuedNext != null) {
+            playerPanel.setUpcomingVideo(
+                queuedNext.title,
+                "https://i.ytimg.com/vi/${queuedNext.videoId}/hqdefault.jpg"
+            )
+            return
+        }
+
+        val currentId = currentPlaybackItem?.videoId
+        val currentIndex = recommendationItems.indexOfFirst { it.videoId == currentId }
+        val nextRecommendation = if (currentIndex >= 0) {
+            recommendationItems.drop(currentIndex + 1).firstOrNull { it.videoId != currentId }
+                ?: recommendationItems.firstOrNull { it.videoId != currentId }
+        } else {
+            recommendationItems.firstOrNull { it.videoId != currentId }
+        }
+        playerPanel.setUpcomingVideo(nextRecommendation?.title, nextRecommendation?.thumbnailUrl)
     }
 
     private fun playNow(item: KaraokeSearchResult) {
@@ -634,6 +660,7 @@ class MainActivity : Activity() {
             isFocusable = false
         }
         playerPanel = PersistentPlayerPanel(this, ui)
+        playerPanel.onLoadUpcomingThumbnail = { url, image -> loadThumbnail(url, image) }
         playerPanel.onPrevious = { playPreviousInQueue() }
         playerPanel.onNext = { playNextInQueue() }
         playerPanel.onPlaybackCompleted = { showKaraokeCelebration() }
@@ -1323,6 +1350,7 @@ class MainActivity : Activity() {
 
     private fun resolveAndPlay(item: KaraokeSearchResult, queueItems: List<QueueItem>? = null, queueIndex: Int = -1) {
         currentPlaybackItem = item
+        playerPanel.setUpcomingVideo(null, null)
         val requestId = ++playbackRequestGeneration
         playerPanel.showLoading(item.title, item.channelName.ifBlank { "Karaoke" })
         karaokeProvider.resolve(item.videoId) { resolved ->
@@ -1337,6 +1365,7 @@ class MainActivity : Activity() {
                         activeQueueIndex = -1
                     }
                     database.recordPlayback(item.videoId, stream.title, stream.channelName)
+                    refreshUpcomingVideoPreview()
                     playResolvedStream(item, stream, requestId, 0)
                 }.onFailure { error ->
                     playerPanel.showError(error.message ?: "Alamat stream video tidak dapat diperoleh.")
