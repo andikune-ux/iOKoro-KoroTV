@@ -1933,7 +1933,7 @@ class MainActivity : Activity() {
             ancestor = ancestor.parent as? View
         }
         if (view.isFocusable && view.isEnabled && view.visibility == View.VISIBLE &&
-            view.isShown && view.isFocusableInTouchMode
+            view.isShown
         ) return view
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) {
