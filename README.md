@@ -8,7 +8,7 @@ A remote-first Android TV karaoke application with an internal video player.
 - Android framework MediaPlayer fallback is selected for API 14–15.
 - Landscape interface with a horizontally scrollable top navigation bar and visible D-pad focus states.
 - Karaoke search uses NewPipe Extractor. Search results are filtered into karaoke, instrumental, minus-one and backing-track categories.
-- NewPipe is used only for search and stream resolution. Playback is handled by the app's own `PlayerActivity` and `PlaybackManager`; no YouTube embedded player is used.
+- NewPipe is used only for search and stream resolution. Playback is handled by `PersistentPlayerPanel` and the shared `PlaybackManager`; no YouTube embedded player is used.
 - Queue, favorites and playback history are stored in SQLite.
 - Queue playback supports previous/next navigation and automatic progression when the current track completes.
 - Search results are cached temporarily and duplicate videos are removed across search variations.
