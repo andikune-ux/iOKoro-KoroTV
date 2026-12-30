@@ -520,7 +520,7 @@ class PersistentPlayerPanel(
             !upcomingVideoTitle.isNullOrBlank() &&
             duration > 0L &&
             remaining in 1L..30_000L
-        upcomingPreview.visibility = if (shouldShow) View.VISIBLE else View.GONE
+        setUpcomingPreviewVisible(shouldShow)
     }
 
     fun registerUserActivity() {
