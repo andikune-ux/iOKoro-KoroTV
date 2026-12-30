@@ -907,6 +907,7 @@ class MainActivity : Activity() {
             }
             KoroMotion.bindFocus(row, ui.focusScale, ui.focusDurationMs)
             row.setOnFocusChangeListener { focusedView, hasFocus ->
+                KoroMotion.animateFocus(focusedView, hasFocus, ui.focusScale, ui.focusDurationMs)
                 if (hasFocus) {
                     focusedView.post {
                         val scroll = recommendationScroll
@@ -1062,6 +1063,8 @@ class MainActivity : Activity() {
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.gap(12))
         parent.addView(card, lp)
+        KoroMotion.bindFocus(card, ui.focusScale, ui.focusDurationMs)
+        KoroMotion.animateIn(card, (parent.childCount - 1).coerceAtLeast(0) * 34L, ui.px(8).toFloat(), ui.entranceDurationMs)
     }
 
     private fun resolveAndPlay(item: KaraokeSearchResult, queueItems: List<QueueItem>? = null, queueIndex: Int = -1) {
@@ -1561,6 +1564,7 @@ class MainActivity : Activity() {
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, ui.gap(10))
         parent.addView(card, lp)
+        KoroMotion.animateIn(card, (parent.childCount - 1).coerceAtLeast(0) * 36L, ui.px(7).toFloat(), ui.entranceDurationMs)
     }
 
     private fun keepFocusedChildVisible(scroll: ScrollView, container: ViewGroup) {
@@ -1576,6 +1580,7 @@ class MainActivity : Activity() {
             }
             if (view.isFocusable && !insideHorizontalScroll) {
                 view.setOnFocusChangeListener { focused, hasFocus ->
+                    KoroMotion.animateFocus(focused, hasFocus, ui.focusScale, ui.focusDurationMs)
                     if (hasFocus) {
                         focused.post {
                             focused.requestRectangleOnScreen(
@@ -1596,6 +1601,7 @@ class MainActivity : Activity() {
         fun bind(view: View) {
             if (view.isFocusable) {
                 view.setOnFocusChangeListener { focused, hasFocus ->
+                    KoroMotion.animateFocus(focused, hasFocus, ui.focusScale, ui.focusDurationMs)
                     if (hasFocus) {
                         scroll.post {
                             val rect = android.graphics.Rect(0, 0, focused.width, focused.height)
