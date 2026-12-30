@@ -2066,7 +2066,7 @@ private class DpadFocusBorderOverlay(context: android.content.Context) : View(co
         color = Color.argb(13, 184, 166, 255)
     }
     private var focusedView: View? = null
-    private val targetLocation = IntArray(2)
+    private val targetVisibleRect = android.graphics.Rect()
     private val overlayLocation = IntArray(2)
     private val bounds = android.graphics.RectF()
 
@@ -2088,19 +2088,18 @@ private class DpadFocusBorderOverlay(context: android.content.Context) : View(co
             focusedView = null
             return
         }
-        target.getLocationOnScreen(targetLocation)
+        // getGlobalVisibleRect sudah memperhitungkan skala kanvas TV,
+        // transformasi parent, dan area target yang benar-benar terlihat.
+        if (!target.getGlobalVisibleRect(targetVisibleRect)) return
         getLocationOnScreen(overlayLocation)
-        val left = (targetLocation[0] - overlayLocation[0]).toFloat()
-        val top = (targetLocation[1] - overlayLocation[1]).toFloat()
+        val left = (targetVisibleRect.left - overlayLocation[0]).toFloat()
+        val top = (targetVisibleRect.top - overlayLocation[1]).toFloat()
+        val right = (targetVisibleRect.right - overlayLocation[0]).toFloat()
+        val bottom = (targetVisibleRect.bottom - overlayLocation[1]).toFloat()
         val inset = 1.4f * density
-        bounds.set(
-            left + inset,
-            top + inset,
-            left + target.width - inset,
-            top + target.height - inset
-        )
+        bounds.set(left + inset, top + inset, right - inset, bottom - inset)
         if (bounds.width() <= 0f || bounds.height() <= 0f) return
-        val radius = (target.height * 0.22f).coerceAtLeast(5f * density)
+        val radius = (bounds.height() * 0.22f).coerceAtLeast(5f * density)
         canvas.drawRoundRect(bounds, radius, radius, fillPaint)
         canvas.drawRoundRect(bounds, radius, radius, outerPaint)
         canvas.drawRoundRect(bounds, radius, radius, corePaint)
