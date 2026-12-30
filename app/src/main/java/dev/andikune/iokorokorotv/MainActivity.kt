@@ -142,14 +142,8 @@ class MainActivity : Activity() {
         super.onResume()
         registerDownloadReceiver()
         restoreDownloadProgress(showTerminalPopup = false)
-        if (::content.isInitialized) {
-            when (activeSection) {
-                0 -> showHome()
-                1 -> showQueue()
-                2 -> showFavorites()
-                else -> showSettings()
-            }
-        }
+        // Jangan bangun ulang halaman pada setiap onResume().
+        // Callback pencarian yang masih berjalan harus tetap menunjuk ke tampilan aktif.
         if (::updateChecker.isInitialized) updateChecker.check()
     }
 
@@ -498,6 +492,24 @@ class MainActivity : Activity() {
         if (activeSection == 1) showQueue()
     }
 
+    private fun youtubeThumbnailUrl(videoUrl: String): String? {
+        val uri = runCatching { android.net.Uri.parse(videoUrl) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase().orEmpty()
+        val videoId = when {
+            host == "youtu.be" -> uri.lastPathSegment
+            host.endsWith("youtube.com") -> {
+                uri.getQueryParameter("v")
+                    ?: uri.pathSegments.firstOrNull { it == "shorts" || it == "embed" || it == "live" }
+                        ?.let { marker ->
+                            val segments = uri.pathSegments
+                            segments.getOrNull(segments.indexOf(marker) + 1)
+                        }
+            }
+            else -> null
+        }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,}")) } ?: return null
+        return "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+    }
+
     private fun refreshUpcomingVideoPreview() {
         if (!::playerPanel.isInitialized) return
         val queuedItems = database.getQueue()
@@ -507,7 +519,7 @@ class MainActivity : Activity() {
         if (queuedNext != null) {
             playerPanel.setUpcomingVideo(
                 queuedNext.title,
-                "https://i.ytimg.com/vi/${queuedNext.videoId}/hqdefault.jpg"
+                youtubeThumbnailUrl(queuedNext.videoId)
             )
             return
         }
@@ -1489,16 +1501,21 @@ class MainActivity : Activity() {
             refreshQueueUi()
             return
         }
-        val currentQueue = database.getQueue()
+        val historyThroughCurrent = if (activeQueueIndex in activeQueue.indices) {
+            activeQueue.take(activeQueueIndex + 1)
+        } else {
+            emptyList()
+        }
+        val nextSession = historyThroughCurrent + nextItem
         database.removeFromQueueByVideoId(nextItem.videoId)
         refreshQueueUi()
-        activeQueue = currentQueue
-        activeQueueIndex = 0
+        activeQueue = nextSession
+        activeQueueIndex = nextSession.lastIndex
         resolveAndPlay(
             KaraokeSearchResult(nextItem.videoId, nextItem.title, nextItem.channel, null, null,
                 dev.andikune.iokorokorotv.youtube.KaraokeQuery.classify(nextItem.title)),
-            currentQueue,
-            0
+            nextSession,
+            nextSession.lastIndex
         )
     }
 
