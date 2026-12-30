@@ -62,15 +62,16 @@ object KoroMotion {
         }
     }
 
-    fun bindPress(view: View, pressedScale: Float = 0.97f) {
+    fun bindPress(view: View, pressedScale: Float = 0.97f, focusedScale: Float = 1.035f) {
         view.setOnTouchListener { target, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> target.animate()
                     .scaleX(pressedScale).scaleY(pressedScale).alpha(0.88f)
                     .setDuration(90L).setInterpolator(easing).start()
-                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> target.animate()
-                    .scaleX(1f).scaleY(1f).alpha(1f)
-                    .setDuration(130L).setInterpolator(easing).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    // Restore focus styling after touch; focus may not change again.
+                    animateFocus(target, target.isFocused, focusedScale, 130L)
+                }
             }
             false
         }
