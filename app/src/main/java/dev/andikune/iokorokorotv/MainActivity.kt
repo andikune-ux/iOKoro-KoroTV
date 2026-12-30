@@ -63,6 +63,7 @@ class MainActivity : Activity() {
     private lateinit var headerView: LinearLayout
     private lateinit var homeScroll: ScrollView
     private var playerFullscreen = false
+    private var focusBeforeFullscreen: View? = null
     private var consumeFullscreenKeySequence = false
     private var gestureHost: DeveloperGestureFrameLayout? = null
     private lateinit var playerPanel: PersistentPlayerPanel
@@ -411,6 +412,7 @@ class MainActivity : Activity() {
     }
 
     private fun showVideoActionDialog(item: KaraokeSearchResult) {
+        val focusReturnTarget = currentFocus
         val dialog = Dialog(this)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -445,6 +447,17 @@ class MainActivity : Activity() {
         ).apply { topMargin = ui.dp(9) }
         panel.addView(playButton, playButtonParams)
         dialog.setContentView(panel)
+        dialog.setOnDismissListener {
+            // Kembalikan fokus ke pemicu dialog jika masih berada di hierarki aktif.
+            val target = focusReturnTarget
+            target?.post {
+                if (target.isShown && target.isEnabled && target.parent != null) {
+                    target.requestFocus()
+                } else {
+                    firstFocusable(content)?.requestFocus()
+                }
+            }
+        }
         dialog.setOnShowListener {
             dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
             dialog.window?.setLayout(
@@ -1290,6 +1303,7 @@ class MainActivity : Activity() {
 
     private fun enterPlayerFullscreen() {
         if (playerFullscreen || !::playerPanel.isInitialized) return
+        focusBeforeFullscreen = currentFocus
         playerFullscreen = true
         rootLayout.layoutTransition = android.animation.LayoutTransition().apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
@@ -1326,6 +1340,16 @@ class MainActivity : Activity() {
             0, ViewGroup.LayoutParams.MATCH_PARENT, ui.playerWeight
         )
         body.requestLayout()
+        val target = focusBeforeFullscreen
+        focusBeforeFullscreen = null
+        playerPanel.post {
+            if (!playerFullscreen && target != null && target.isShown &&
+                target.isEnabled && target.parent != null && target.requestFocus()
+            ) return@post
+            if (!playerFullscreen) {
+                firstFocusable(content)?.requestFocus() ?: navItems.getOrNull(activeSection)?.requestFocus()
+            }
+        }
     }
 
     private fun showKaraokeCelebration() {
