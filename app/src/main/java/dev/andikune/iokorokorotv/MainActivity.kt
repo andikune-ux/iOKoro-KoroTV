@@ -2177,11 +2177,8 @@ private class DpadFocusBorderOverlay(context: android.content.Context) : View(co
         bounds.set(left + inset, top + inset, right - inset, bottom - inset)
         if (bounds.width() <= 0f || bounds.height() <= 0f) return
 
-        val currentBackground = target.background?.current
-        val drawableRadius = (currentBackground as? android.graphics.drawable.GradientDrawable)
-            ?.cornerRadius ?: 0f
-        val fallbackRadius = minOf(bounds.width(), bounds.height()) * 0.18f
-        val radius = (if (drawableRadius > 0f) drawableRadius * scaleY else fallbackRadius)
+        // Radius proporsional terhadap dimensi aktual; kompatibel dengan Android lama.
+        val radius = (minOf(bounds.width(), bounds.height()) * 0.18f)
             .coerceIn(3.5f * density * scaleY, minOf(bounds.width(), bounds.height()) / 2f)
 
         canvas.drawRoundRect(bounds, radius, radius, fillPaint)
