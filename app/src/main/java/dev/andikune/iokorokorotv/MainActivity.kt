@@ -2126,18 +2126,18 @@ private class DpadFocusBorderOverlay(context: android.content.Context) : View(co
     private val density = resources.displayMetrics.density
     private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 3.2f * density
-        color = Color.argb(105, 184, 166, 255)
-        setShadowLayer(5.5f * density, 0f, 0f, Color.argb(105, 184, 166, 255))
+        strokeWidth = 2.6f * density
+        color = Color.argb(92, 184, 166, 255)
+        setShadowLayer(3.5f * density, 0f, 0f, Color.argb(82, 184, 166, 255))
     }
     private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.7f * density
+        strokeWidth = 1.6f * density
         color = Color.argb(232, 255, 255, 255)
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(13, 184, 166, 255)
+        color = Color.argb(10, 184, 166, 255)
     }
     private var focusedView: View? = null
     private val targetVisibleRect = android.graphics.Rect()
@@ -2162,18 +2162,28 @@ private class DpadFocusBorderOverlay(context: android.content.Context) : View(co
             focusedView = null
             return
         }
-        // getGlobalVisibleRect sudah memperhitungkan skala kanvas TV,
-        // transformasi parent, dan area target yang benar-benar terlihat.
+        // Gunakan batas global agar ukuran dan posisi mengikuti skala kanvas TV.
         if (!target.getGlobalVisibleRect(targetVisibleRect)) return
         getLocationOnScreen(overlayLocation)
+
+        val scaleY = targetVisibleRect.height().toFloat() / target.height.toFloat()
         val left = (targetVisibleRect.left - overlayLocation[0]).toFloat()
         val top = (targetVisibleRect.top - overlayLocation[1]).toFloat()
         val right = (targetVisibleRect.right - overlayLocation[0]).toFloat()
         val bottom = (targetVisibleRect.bottom - overlayLocation[1]).toFloat()
-        val inset = 1.4f * density
+
+        // Sisakan ruang untuk stroke agar garis tidak terpotong di tepi target.
+        val inset = 2.0f * density * scaleY.coerceAtLeast(0.5f)
         bounds.set(left + inset, top + inset, right - inset, bottom - inset)
         if (bounds.width() <= 0f || bounds.height() <= 0f) return
-        val radius = (bounds.height() * 0.22f).coerceAtLeast(5f * density)
+
+        val currentBackground = target.background?.current
+        val drawableRadius = (currentBackground as? android.graphics.drawable.GradientDrawable)
+            ?.cornerRadius ?: 0f
+        val fallbackRadius = minOf(bounds.width(), bounds.height()) * 0.18f
+        val radius = (if (drawableRadius > 0f) drawableRadius * scaleY else fallbackRadius)
+            .coerceIn(3.5f * density * scaleY, minOf(bounds.width(), bounds.height()) / 2f)
+
         canvas.drawRoundRect(bounds, radius, radius, fillPaint)
         canvas.drawRoundRect(bounds, radius, radius, outerPaint)
         canvas.drawRoundRect(bounds, radius, radius, corePaint)
