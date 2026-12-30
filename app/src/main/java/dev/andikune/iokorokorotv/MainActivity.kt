@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private lateinit var headerView: LinearLayout
     private lateinit var homeScroll: ScrollView
     private var playerFullscreen = false
+    private var consumeFullscreenKeySequence = false
     private var gestureHost: DeveloperGestureFrameLayout? = null
     private lateinit var playerPanel: PersistentPlayerPanel
     private var recommendationContainer: LinearLayout? = null
@@ -1163,6 +1164,10 @@ class MainActivity : Activity() {
             enableTransitionType(android.animation.LayoutTransition.CHANGING)
             setDuration(220L)
         }
+        body.layoutTransition = android.animation.LayoutTransition().apply {
+            enableTransitionType(android.animation.LayoutTransition.CHANGING)
+            setDuration(220L)
+        }
         headerView.visibility = View.GONE
         homeScroll.visibility = View.GONE
         body.orientation = LinearLayout.VERTICAL
@@ -1683,13 +1688,25 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::playerPanel.isInitialized && event.action == KeyEvent.ACTION_DOWN &&
+            (playerFullscreen || consumeFullscreenKeySequence)) {
+            playerPanel.registerUserActivity()
+            if (playerFullscreen) {
+                consumeFullscreenKeySequence = true
+                if (event.keyCode == KeyEvent.KEYCODE_BACK ||
+                    event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_ENTER) {
+                    exitPlayerFullscreen()
+                }
+            }
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_UP && consumeFullscreenKeySequence) {
+            consumeFullscreenKeySequence = false
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN && ::playerPanel.isInitialized) {
             playerPanel.registerUserActivity()
-            if (playerFullscreen && (event.keyCode == KeyEvent.KEYCODE_BACK ||
-                    event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER)) {
-                exitPlayerFullscreen()
-                return true
-            }
         }
         if (event.action == KeyEvent.ACTION_DOWN && ::body.isInitialized && ::playerPanel.isInitialized) {
             val focused = currentFocus
