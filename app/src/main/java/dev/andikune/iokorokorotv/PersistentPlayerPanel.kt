@@ -470,6 +470,14 @@ class PersistentPlayerPanel(
         }
     }
 
+    fun clearUpcomingVideo() {
+        upcomingVideoTitle = null
+        upcomingPreviewTitle.text = ""
+        upcomingPreviewThumbnail.setImageDrawable(null)
+        upcomingPreviewThumbnail.tag = null
+        setUpcomingPreviewVisible(false)
+    }
+
     private fun setUpcomingPreviewVisible(show: Boolean, animate: Boolean = true) {
         if (show) {
             if (upcomingPreview.visibility == View.VISIBLE && upcomingPreview.alpha >= 0.99f) return
