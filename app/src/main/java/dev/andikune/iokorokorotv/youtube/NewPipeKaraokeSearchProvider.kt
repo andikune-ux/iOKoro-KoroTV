@@ -43,6 +43,10 @@ data class ResolvedKaraokeStream(
  */
 class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : KaraokeSearchProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val searchCoordinator: ExecutorService = Executors.newSingleThreadExecutor()
+    private val searchExecutor: ExecutorService = Executors.newFixedThreadPool(3)
+    private val searchGeneration = AtomicInteger(0)
+    private val searchTasks = java.util.Collections.synchronizedList(mutableListOf<Future<*>>())
     private val recommendationExecutor: ExecutorService = Executors.newFixedThreadPool(3)
     private val recommendationGeneration = AtomicInteger(0)
     private val recommendationTasks = java.util.Collections.synchronizedList(mutableListOf<Future<*>>())
@@ -89,6 +93,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
 
     override fun search(query: String, callback: (Result<List<KaraokeSearchResult>>) -> Unit) {
         cancelSearch()
+        val generation = searchGeneration.incrementAndGet()
         val cacheKey = query.trim().toLowerCase(Locale.ROOT)
         val cached = synchronized(searchCache) { searchCache[cacheKey] }
         if (cached != null && System.currentTimeMillis() - cached.first < SEARCH_CACHE_TTL_MS) {
@@ -100,49 +105,62 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
             callback(Result.success(emptyList()))
             return
         }
-        searchTask = executor.submit {
+
+        searchTask = searchCoordinator.submit {
             val result = runCatching {
                 initializeExtractor()
-                val service = NewPipe.getService("YouTube")
-                val found = LinkedHashMap<String, KaraokeSearchResult>()
-                terms.forEach { term ->
-                    check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
-                    val handler = service.searchQHFactory.fromQuery(
-                        term,
-                        emptyList(),
-                        ""
-                    )
-                    val extractor = service.getSearchExtractor(handler)
-                    extractor.fetchPage()
-                    var page = extractor.initialPage
-                    while (true) {
+                val tasks = terms.mapIndexed { index, term ->
+                    searchExecutor.submit<Pair<Int, List<KaraokeSearchResult>>> {
                         check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
-                        page.items.forEach { item ->
-                            val type = KaraokeQuery.classify(item.name)
-                            if (item.infoType.name == "STREAM") {
-                                found.putIfAbsent(
-                                    item.url,
-                                    KaraokeSearchResult(
-                                        videoId = item.url,
-                                        title = item.name,
-                                        channelName = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
-                                            ?.uploaderName.orEmpty(),
-                                        thumbnailUrl = item.thumbnails.firstOrNull()?.url,
-                                        durationSeconds = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
-                                            ?.duration ?: 0L,
-                                        matchType = type
-                                    )
+                        val service = NewPipe.getService("YouTube")
+                        val handler = service.searchQHFactory.fromQuery(term, emptyList(), "")
+                        val extractor = service.getSearchExtractor(handler)
+                        extractor.fetchPage()
+                        // Halaman pertama dari setiap variasi cukup untuk menampilkan hasil awal.
+                        val items = extractor.initialPage.items.asSequence()
+                            .filter { it.infoType.name == "STREAM" }
+                            .map { item ->
+                                KaraokeSearchResult(
+                                    videoId = item.url,
+                                    title = item.name,
+                                    channelName = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
+                                        ?.uploaderName.orEmpty(),
+                                    thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+                                    durationSeconds = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
+                                        ?.duration ?: 0L,
+                                    matchType = KaraokeQuery.classify(item.name)
                                 )
                             }
+                            .toList()
+                        index to items
+                    }.also { task -> searchTasks.add(task) }
+                }
+
+                val orderedResults = tasks.map { it.get() }.sortedBy { it.first }
+                check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                    "Pencarian dibatalkan."
+                }
+                val merged = LinkedHashMap<String, Pair<Int, KaraokeSearchResult>>()
+                orderedResults.forEach { (termIndex, items) ->
+                    items.forEach { item ->
+                        val existing = merged[item.videoId]
+                        if (existing == null ||
+                            item.matchType.ordinal < existing.second.matchType.ordinal) {
+                            merged[item.videoId] = termIndex to item
                         }
-                        if (!page.hasNextPage()) break
-                        val nextPage = page.nextPage ?: break
-                        page = runCatching { extractor.getPage(nextPage) }.getOrNull() ?: break
                     }
                 }
-                found.values.toList()
+                merged.values
+                    .sortedWith(compareBy<Pair<Int, KaraokeSearchResult>>(
+                        { it.second.matchType.ordinal },
+                        { it.first }
+                    ))
+                    .map { it.second }
             }
-            if (Thread.currentThread().isInterrupted) return@submit
+
+            if (searchGeneration.get() != generation || Thread.currentThread().isInterrupted) {
+                return@submit
+            }
             if (result.isSuccess) {
                 synchronized(searchCache) {
                     if (!searchCache.containsKey(cacheKey) && searchCache.size >= MAX_CACHED_QUERIES) {
@@ -153,6 +171,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                 }
             }
             callback(result)
+            synchronized(searchTasks) { searchTasks.clear() }
         }
     }
 
@@ -444,13 +463,20 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
     }
 
     fun cancelSearch() {
+        searchGeneration.incrementAndGet()
         searchTask?.cancel(true)
         searchTask = null
+        synchronized(searchTasks) {
+            searchTasks.forEach { it.cancel(true) }
+            searchTasks.clear()
+        }
     }
 
     fun shutdown() {
         cancelSearch()
         cancelRecommendationSearch()
+        searchCoordinator.shutdownNow()
+        searchExecutor.shutdownNow()
         executor.shutdownNow()
         recommendationExecutor.shutdownNow()
     }
