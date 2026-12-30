@@ -62,6 +62,20 @@ object KoroMotion {
         }
     }
 
+    fun bindPress(view: View, pressedScale: Float = 0.97f) {
+        view.setOnTouchListener { target, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> target.animate()
+                    .scaleX(pressedScale).scaleY(pressedScale).alpha(0.88f)
+                    .setDuration(90L).setInterpolator(easing).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> target.animate()
+                    .scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration(130L).setInterpolator(easing).start()
+            }
+            false
+        }
+    }
+
     fun reveal(view: View) {
         view.alpha = 0f
         view.animate().alpha(1f).setDuration(220L).setInterpolator(easing).start()
