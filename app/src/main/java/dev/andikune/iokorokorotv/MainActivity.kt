@@ -288,6 +288,7 @@ class MainActivity : Activity() {
             isFocusable = true
             isClickable = true
             contentDescription = "Tutup popup, unduhan tetap berjalan"
+            bindPopupFocusOutline(this, 22)
             setOnClickListener { dismissDownloadPopup() }
         }
         header.addView(close, LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)))
@@ -381,6 +382,7 @@ class MainActivity : Activity() {
             isFocusable = true
             isClickable = true
             setPadding(0, ui.dp(14), 0, ui.dp(5))
+            bindPopupFocusOutline(this, 10)
             setOnClickListener { dismissDownloadPopup() }
         }
         outer.addView(footer)
@@ -521,6 +523,27 @@ class MainActivity : Activity() {
         resolveAndPlay(item)
     }
 
+    private fun bindPopupFocusOutline(view: View, cornerDp: Int) {
+        val base = (view.background as? android.graphics.drawable.GradientDrawable)
+            ?.constantState?.newDrawable()?.mutate() as? android.graphics.drawable.GradientDrawable
+            ?: android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = ui.dp(cornerDp).toFloat()
+            }
+        view.setOnFocusChangeListener { target, focused ->
+            val drawable = base.constantState?.newDrawable()?.mutate()
+                as? android.graphics.drawable.GradientDrawable
+                ?: base.mutate()
+            drawable.cornerRadius = ui.dp(cornerDp).toFloat()
+            drawable.setStroke(
+                if (focused) ui.dp(2) else 0,
+                if (focused) Color.WHITE else Color.TRANSPARENT
+            )
+            target.setBackgroundDrawable(drawable)
+            target.invalidate()
+        }
+    }
+
     private fun popupActionButton(title: String, primary: Boolean, action: () -> Unit): Button {
         return Button(this).apply {
             text = title
@@ -533,6 +556,7 @@ class MainActivity : Activity() {
                 if (primary) intArrayOf(KoroTheme.accent, Color.rgb(93, 78, 210))
                 else intArrayOf(Color.rgb(56, 62, 81), Color.rgb(45, 51, 68))
             ).apply { cornerRadius = ui.dp(13).toFloat() })
+            bindPopupFocusOutline(this, 13)
             setOnClickListener { action() }
             KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
             KoroMotion.bindPress(this)
