@@ -1,6 +1,9 @@
 package dev.andikune.iokorokorotv.youtube
 
 import android.os.Build
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import okhttp3.OkHttpClient
 import okhttp3.Request as OkHttpRequest
 import okhttp3.RequestBody
@@ -20,6 +23,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 data class ResolvedKaraokeStream(
     val streamUrl: String,
@@ -37,8 +41,11 @@ data class ResolvedKaraokeStream(
  * Search/stream resolution adapter following iOMus NewPipeExtractor flow.
  * Playback remains owned by iOKoro-KoroTV's PlayerActivity and PlaybackManager.
  */
-class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
+class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : KaraokeSearchProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val recommendationExecutor: ExecutorService = Executors.newFixedThreadPool(3)
+    private val recommendationGeneration = AtomicInteger(0)
+    private val recommendationTasks = java.util.Collections.synchronizedList(mutableListOf<Future<*>>())
     @Volatile private var initialized = false
     private val searchCache = LinkedHashMap<String, Pair<Long, List<KaraokeSearchResult>>>()
     private val streamCache = LinkedHashMap<String, Pair<Long, ResolvedKaraokeStream>>()
@@ -146,6 +153,141 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
                 }
             }
             callback(result)
+        }
+    }
+
+    /**
+     * Recommendation search is intentionally separate from playback/search resolution.
+     * It emits partial snapshots as bounded first-page queries complete, then a final snapshot.
+     */
+    fun searchRecommendations(
+        query: String,
+        callback: (Result<List<KaraokeSearchResult>>, Boolean) -> Unit
+    ) {
+        cancelRecommendationSearch()
+        val generation = recommendationGeneration.incrementAndGet()
+        val terms = KaraokeQuery.build(query)
+        if (terms.isEmpty()) {
+            callback(Result.success(emptyList()), true)
+            return
+        }
+
+        val cached = readRecommendationCache()
+        val found = LinkedHashMap<String, KaraokeSearchResult>()
+        cached.forEach { found[it.videoId] = it }
+        if (cached.isNotEmpty()) callback(Result.success(cached), false)
+
+        val remaining = AtomicInteger(terms.size)
+        val failures = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        terms.forEach { term ->
+            val task = recommendationExecutor.submit {
+                val result = runCatching { fetchRecommendationTerm(term) }
+                if (recommendationGeneration.get() != generation) return@submit
+                val snapshot: List<KaraokeSearchResult>
+                synchronized(found) {
+                    result.onSuccess { items ->
+                        items.forEach { found.putIfAbsent(it.videoId, it) }
+                    }.onFailure { error ->
+                        failures.compareAndSet(null, error)
+                    }
+                    snapshot = found.values.take(MAX_RECOMMENDATIONS).toList()
+                }
+                val isFinal = remaining.decrementAndGet() == 0
+                if (isFinal) {
+                    if (snapshot.isNotEmpty()) {
+                        writeRecommendationCache(snapshot)
+                        callback(Result.success(snapshot), true)
+                    } else {
+                        callback(Result.failure(
+                            failures.get() ?: IllegalStateException("YouTube tidak mengembalikan rekomendasi.")
+                        ), true)
+                    }
+                } else if (result.isSuccess && snapshot.isNotEmpty()) {
+                    callback(Result.success(snapshot), false)
+                }
+            }
+            recommendationTasks.add(task)
+        }
+    }
+
+    private fun fetchRecommendationTerm(term: String): List<KaraokeSearchResult> {
+        initializeExtractor()
+        val service = NewPipe.getService("YouTube")
+        val handler = service.searchQHFactory.fromQuery(term, emptyList(), "")
+        val extractor = service.getSearchExtractor(handler)
+        extractor.fetchPage()
+        // Only the first page is needed for a fast initial recommendation set.
+        return extractor.initialPage.items.asSequence()
+            .filter { it.infoType.name == "STREAM" }
+            .map { item ->
+                KaraokeSearchResult(
+                    videoId = item.url,
+                    title = item.name,
+                    channelName = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
+                        ?.uploaderName.orEmpty(),
+                    thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+                    durationSeconds = (item as? org.schabi.newpipe.extractor.stream.StreamInfoItem)
+                        ?.duration ?: 0L,
+                    matchType = KaraokeQuery.classify(item.name)
+                )
+            }
+            .distinctBy { it.videoId }
+            .take(12)
+            .toList()
+    }
+
+    private fun readRecommendationCache(): List<KaraokeSearchResult> {
+        val prefs = appContext?.getSharedPreferences(RECOMMENDATION_PREFS, Context.MODE_PRIVATE)
+            ?: return emptyList()
+        val savedAt = prefs.getLong(KEY_RECOMMENDATION_SAVED_AT, 0L)
+        if (System.currentTimeMillis() - savedAt > RECOMMENDATION_CACHE_TTL_MS) return emptyList()
+        val raw = prefs.getString(KEY_RECOMMENDATION_ITEMS, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id")
+                val title = item.optString("title")
+                if (id.isBlank() || title.isBlank()) return@mapNotNull null
+                KaraokeSearchResult(
+                    videoId = id,
+                    title = title,
+                    channelName = item.optString("channel"),
+                    thumbnailUrl = item.optString("thumbnail").takeIf { it.isNotBlank() },
+                    durationSeconds = item.optLong("duration").takeIf { it > 0L },
+                    matchType = runCatching {
+                        MatchType.valueOf(item.optString("matchType"))
+                    }.getOrDefault(MatchType.OTHER)
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun writeRecommendationCache(items: List<KaraokeSearchResult>) {
+        val prefs = appContext?.getSharedPreferences(RECOMMENDATION_PREFS, Context.MODE_PRIVATE)
+            ?: return
+        val array = JSONArray()
+        items.take(MAX_RECOMMENDATIONS).forEach { item ->
+            array.put(JSONObject().apply {
+                put("id", item.videoId)
+                put("title", item.title)
+                put("channel", item.channelName)
+                put("thumbnail", item.thumbnailUrl ?: "")
+                put("duration", item.durationSeconds ?: 0L)
+                put("matchType", item.matchType.name)
+            })
+        }
+        prefs.edit()
+            .putString(KEY_RECOMMENDATION_ITEMS, array.toString())
+            .putLong(KEY_RECOMMENDATION_SAVED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun cancelRecommendationSearch() {
+        recommendationGeneration.incrementAndGet()
+        synchronized(recommendationTasks) {
+            recommendationTasks.forEach { it.cancel(true) }
+            recommendationTasks.clear()
         }
     }
 
@@ -307,7 +449,9 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
 
     fun shutdown() {
         cancelSearch()
+        cancelRecommendationSearch()
         executor.shutdownNow()
+        recommendationExecutor.shutdownNow()
     }
 
     companion object {
@@ -315,6 +459,11 @@ class NewPipeKaraokeSearchProvider : KaraokeSearchProvider {
         private const val STREAM_CACHE_TTL_MS = 150 * 1000L
         private const val MAX_CACHED_QUERIES = 30
         private const val MAX_CACHED_STREAMS = 24
+        private const val MAX_RECOMMENDATIONS = 40
+        private const val RECOMMENDATION_PREFS = "iokoro_recommendation_cache"
+        private const val KEY_RECOMMENDATION_ITEMS = "items"
+        private const val KEY_RECOMMENDATION_SAVED_AT = "saved_at"
+        private const val RECOMMENDATION_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
     }
