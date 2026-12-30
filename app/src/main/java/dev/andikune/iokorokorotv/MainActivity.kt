@@ -540,6 +540,13 @@ class MainActivity : Activity() {
                 if (focused) Color.WHITE else Color.TRANSPARENT
             )
             target.setBackgroundDrawable(drawable)
+            target.animate().cancel()
+            target.animate()
+                .scaleX(if (focused) ui.focusScale else 1f)
+                .scaleY(if (focused) ui.focusScale else 1f)
+                .alpha(if (focused) 1f else 0.92f)
+                .setDuration(ui.focusDurationMs)
+                .start()
             target.invalidate()
         }
     }
@@ -558,7 +565,7 @@ class MainActivity : Activity() {
             ).apply { cornerRadius = ui.dp(13).toFloat() })
             bindPopupFocusOutline(this, 13)
             setOnClickListener { action() }
-            KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
+            // Focus animation is combined inside bindPopupFocusOutline so its listener is not overwritten.
             KoroMotion.bindPress(this)
         }
     }
