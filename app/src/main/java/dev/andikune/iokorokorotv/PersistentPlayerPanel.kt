@@ -236,15 +236,6 @@ class PersistentPlayerPanel(
                 LayoutParams.WRAP_CONTENT
             ))
         }
-        videoFrame.addView(upcomingPreview, FrameLayout.LayoutParams(
-            LayoutParams.WRAP_CONTENT,
-            LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.RIGHT
-        ).apply {
-            rightMargin = ui.dp(8)
-            bottomMargin = ui.dp(if (ui.isCompactPhone) 8 else 12)
-            leftMargin = ui.dp(8)
-        })
         addView(videoFrame, LayoutParams(-1, -2))
         playback.attach(surface)
 
@@ -443,6 +434,22 @@ class PersistentPlayerPanel(
             upcomingQueueItems.addView(row, LayoutParams(-1, LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = ui.dp(2)
             })
+        }
+    }
+
+    fun attachUpcomingPreviewToScreen(screenOverlay: FrameLayout) {
+        (upcomingPreview.parent as? ViewGroup)?.removeView(upcomingPreview)
+        screenOverlay.addView(upcomingPreview, FrameLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.RIGHT
+        ).apply {
+            rightMargin = ui.dp(if (ui.isCompactPhone) 10 else 18)
+            bottomMargin = ui.dp(if (ui.isCompactPhone) 10 else 18)
+            leftMargin = ui.dp(8)
+        })
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            upcomingPreview.elevation = ui.dp(12).toFloat()
         }
     }
 
