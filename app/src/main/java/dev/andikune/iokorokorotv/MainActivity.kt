@@ -649,6 +649,16 @@ class MainActivity : Activity() {
         scroll.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         body.addView(scroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, ui.contentWeight))
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // Seluruh UI ditempatkan pada satu kanvas TV 16:9 (960 x 540 dp).
+        // Kanvas diperkecil proporsional agar seluruh tampilan masuk ke layar perangkat.
+        val tvCanvas = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(root, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
         val host = DeveloperGestureFrameLayout(this) { scale ->
             getSharedPreferences(UI_SETTINGS_PREFS, MODE_PRIVATE).edit()
                 .putFloat(KEY_UI_SCALE, scale)
@@ -656,14 +666,15 @@ class MainActivity : Activity() {
         }.apply {
             setGestureEnabled(isGestureEnabled())
             setScaleFactor(loadUiScale())
-            addView(root, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+            addView(tvCanvas, FrameLayout.LayoutParams(
+                ui.px(ResponsiveUi.TV_CANVAS_WIDTH_DP),
+                ui.px(ResponsiveUi.TV_CANVAS_HEIGHT_DP),
+                Gravity.CENTER
             ))
         }
         gestureHost = host
         setContentView(host)
-        playerPanel.attachUpcomingPreviewToScreen(host)
+        playerPanel.attachUpcomingPreviewToScreen(tvCanvas)
         showHome()
         navItems.firstOrNull()?.requestFocus()
     }
