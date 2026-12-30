@@ -107,6 +107,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         }
 
         searchTask = searchCoordinator.submit {
+            var hasEmittedResults = false
             val result = runCatching {
                 initializeExtractor()
                 val completion = java.util.concurrent.ExecutorCompletionService<
@@ -180,6 +181,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                                 // Callback parsial: UI dapat menampilkan video tanpa menunggu
                                 // tiga variasi pencarian lainnya selesai.
                                 callback(Result.success(snapshot))
+                                hasEmittedResults = true
                             }
                         },
                         onFailure = { error -> failures.add(error) }
@@ -213,9 +215,9 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                     searchCache[cacheKey] = System.currentTimeMillis() to result.getOrThrow()
                 }
             }
-            // Kirim hasil akhir hanya bila gagal total atau tidak ada hasil parsial.
-            // Jika sudah ada hasil, snapshot terakhir yang dikirim di atas sudah final.
-            if (result.isFailure) callback(result)
+            // Pastikan keadaan kosong atau kegagalan juga menutup indikator pencarian.
+            // Jika snapshot parsial sudah tampil, tidak perlu menggambar ulang hasil yang sama.
+            if (result.isFailure || !hasEmittedResults) callback(result)
             synchronized(searchTasks) { searchTasks.clear() }
         }
     }
