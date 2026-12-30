@@ -95,6 +95,7 @@ class MainActivity : Activity() {
     private var searchGeneration = 0
     private var playbackRequestGeneration = 0
     private var activeSearchInput: EditText? = null
+    private var focusActivityListener: android.view.ViewTreeObserver.OnGlobalFocusChangeListener? = null
     @Volatile private var activityDestroyed = false
     private var downloadReceiverRegistered = false
     private var downloadDialog: Dialog? = null
@@ -687,6 +688,13 @@ class MainActivity : Activity() {
         }
         gestureHost = host
         setContentView(host)
+        focusActivityListener = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+            if (newFocus != null && ::playerPanel.isInitialized) {
+                // Perpindahan fokus akibat navigasi D-pad juga dihitung sebagai aktivitas.
+                playerPanel.registerUserActivity()
+            }
+        }
+        root.viewTreeObserver.addOnGlobalFocusChangeListener(focusActivityListener)
         playerPanel.attachUpcomingPreviewToScreen(tvCanvas)
         showHome()
         navItems.firstOrNull()?.requestFocus()
@@ -1855,7 +1863,11 @@ class MainActivity : Activity() {
             consumeFullscreenKeySequence = false
             return true
         }
-        if (event.action == KeyEvent.ACTION_DOWN && ::playerPanel.isInitialized) {
+        if ((event.action == KeyEvent.ACTION_DOWN ||
+                event.action == KeyEvent.ACTION_UP ||
+                event.action == KeyEvent.ACTION_MULTIPLE) &&
+            ::playerPanel.isInitialized) {
+            // Tombol remote, pengulangan tombol, dan pelepasan tombol mereset idle timer.
             playerPanel.registerUserActivity()
         }
         if (event.action == KeyEvent.ACTION_DOWN && ::body.isInitialized && ::playerPanel.isInitialized) {
@@ -1968,6 +1980,12 @@ class MainActivity : Activity() {
         thumbnailExecutor.shutdownNow()
         thumbnailMemoryCache.evictAll()
         thumbnailRequests.clear()
+        focusActivityListener?.let { listener ->
+            if (::rootLayout.isInitialized && rootLayout.viewTreeObserver.isAlive) {
+                rootLayout.viewTreeObserver.removeOnGlobalFocusChangeListener(listener)
+            }
+        }
+        focusActivityListener = null
         if (::playerPanel.isInitialized) playerPanel.release()
         database.close()
         if (::updateChecker.isInitialized) updateChecker.shutdown()
