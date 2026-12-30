@@ -714,14 +714,12 @@ class MainActivity : Activity() {
         metrics.addView(metricCard("FAVORIT", favorites.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(2); rightMargin = ui.gap(2) })
         metrics.addView(metricCard("RIWAYAT", history.size.toString()), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 54 else 76), 1f).apply { leftMargin = ui.gap(4) })
         content.addView(metrics, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        KoroMotion.animateIn(metrics, 95L, ui.px(7).toFloat(), 240L)
         addSectionTitle("Baru Diputar")
         addSectionSubtitle("Lanjutkan sesi karaoke terakhir")
         if (history.isEmpty()) addEmptyCard("Riwayat pemutaran akan muncul di sini.")
         else history.take(4).forEach { addStoredItem(it, true) }
-        for (index in 0 until content.childCount) {
-            KoroMotion.animateIn(content.getChildAt(index), index * 48L, ui.px(10).toFloat(), ui.entranceDurationMs)
-        }
-    }
+            }
 
     private fun addSearchPanel(section: Int) {
         val panel = LinearLayout(this).apply {
@@ -914,8 +912,22 @@ class MainActivity : Activity() {
                 setOnClickListener { showVideoActionDialog(item) }
             }
             KoroMotion.bindFocus(row, ui.focusScale, ui.focusDurationMs)
+            var recommendationThumbnail: ImageView? = null
             row.setOnFocusChangeListener { focusedView, hasFocus ->
                 KoroMotion.animateFocus(focusedView, hasFocus, ui.focusScale, ui.focusDurationMs)
+                recommendationThumbnail?.let { image ->
+                    image.animate()
+                        .scaleX(if (hasFocus) 1.07f else 1f)
+                        .scaleY(if (hasFocus) 1.07f else 1f)
+                        .translationY(if (hasFocus) -ui.dp(1).toFloat() else 0f)
+                        .alpha(if (hasFocus) 1f else 0.94f)
+                        .setDuration(if (hasFocus) 170L else 190L)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        image.elevation = if (hasFocus) ui.dp(7).toFloat() else ui.dp(1).toFloat()
+                    }
+                }
                 if (hasFocus) {
                     focusedView.post {
                         val scroll = recommendationScroll
@@ -936,6 +948,7 @@ class MainActivity : Activity() {
                 setBackgroundDrawable(rounded(KoroTheme.surfaceRaised, 11))
                 contentDescription = "Thumbnail ${item.title}"
             }
+            recommendationThumbnail = thumbnail
             row.addView(thumbnail, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 54 else 104), ui.dp(if (ui.isCompactPhone) 34 else 60)))
             loadThumbnail(item.thumbnailUrl, thumbnail)
             val details = LinearLayout(this).apply {
@@ -1661,7 +1674,7 @@ class MainActivity : Activity() {
             setTextColor(KoroTheme.textPrimary)
             setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 16))
             KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
-            KoroMotion.bindPress(this)
+            KoroMotion.bindPress(this, focusedScale = ui.focusScale)
             setOnClickListener { click() }
         }
 
