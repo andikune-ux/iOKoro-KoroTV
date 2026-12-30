@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
@@ -50,6 +51,7 @@ private const val KEY_GESTURE_ENABLED = "developer_gesture_enabled"
 private const val KEY_COPY_TEXT_ENABLED = "developer_copy_text_enabled"
 private const val KEY_UI_SCALE = "developer_ui_scale"
 private const val MAX_THUMBNAIL_CACHE_BYTES = 24L * 1024L * 1024L
+private const val REQUEST_VOICE_SEARCH = 4207
 
 class MainActivity : Activity() {
     private val karaokeProvider by lazy { NewPipeKaraokeSearchProvider(applicationContext) }
@@ -912,7 +914,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             textSize = ui.sp(if (ui.isCompactPhone) 11f else 16f)
             setSingleLine(true)
-            setPadding(ui.dp(54), ui.dp(if (ui.isCompactPhone) 7 else 12), ui.dp(16), ui.dp(if (ui.isCompactPhone) 7 else 12))
+            setPadding(ui.dp(54), ui.dp(if (ui.isCompactPhone) 7 else 12), ui.dp(54), ui.dp(if (ui.isCompactPhone) 7 else 12))
             isFocusable = true
             isFocusableInTouchMode = true
             setBackgroundColor(Color.TRANSPARENT)
@@ -936,6 +938,20 @@ class MainActivity : Activity() {
         searchRow.addView(searchIcon, FrameLayout.LayoutParams(
             ui.dp(54), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START or Gravity.CENTER_VERTICAL
         ))
+        val micIcon = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_btn_speak_now)
+            setColorFilter(KoroTheme.textPrimary)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Cari karaoke menggunakan suara"
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 16))
+            visibility = View.GONE
+        }
+        searchRow.addView(micIcon, FrameLayout.LayoutParams(
+            ui.dp(48), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END or Gravity.CENTER_VERTICAL
+        ))
         panel.addView(searchRow, ViewGroup.LayoutParams.MATCH_PARENT, searchHeight)
 
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -943,6 +959,7 @@ class MainActivity : Activity() {
         fun setSearchExpanded(expanded: Boolean, focusInput: Boolean = false) {
             // Kartu Search tetap selebar area yang tersedia; hanya teks input yang dibuka/tutup.
             searchIcon.visibility = View.VISIBLE
+            micIcon.visibility = if (expanded) View.VISIBLE else View.GONE
             if (expanded) {
                 input.visibility = View.VISIBLE
                 input.alpha = 1f
@@ -963,7 +980,7 @@ class MainActivity : Activity() {
         fun collapseIfFocusMovedAway() {
             panel.post {
                 val focused = currentFocus
-                if (focused !== input && focused !== searchIcon && focused !== searchButton) {
+                if (focused !== input && focused !== searchIcon && focused !== micIcon && focused !== searchButton) {
                     setSearchExpanded(false)
                 }
             }
@@ -971,6 +988,27 @@ class MainActivity : Activity() {
         searchIcon.setOnClickListener {
             setSearchExpanded(true, focusInput = true)
             if (::playerPanel.isInitialized) playerPanel.registerUserActivity()
+        }
+        micIcon.setOnClickListener {
+            if (::playerPanel.isInitialized) playerPanel.registerUserActivity()
+            val voiceIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Sebutkan judul lagu karaoke")
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            try {
+                startActivityForResult(voiceIntent, REQUEST_VOICE_SEARCH)
+            } catch (_: android.content.ActivityNotFoundException) {
+                toast("Pencarian suara tidak tersedia di perangkat ini.")
+            } catch (_: SecurityException) {
+                toast("Aplikasi pengenalan suara tidak memiliki izin mikrofon.")
+            }
+        }
+        micIcon.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && ::playerPanel.isInitialized) playerPanel.registerUserActivity()
+            else if (!hasFocus) collapseIfFocusMovedAway()
         }
         // Kondisi awal: kartu panjang tetap tampil dengan ikon saja.
         setSearchExpanded(false)
@@ -2060,6 +2098,29 @@ class MainActivity : Activity() {
         GradientDrawable().apply { setColor(color); cornerRadius = ui.dp(radius).toFloat() }
 
     private fun toast(message: String) = android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+
+    @Deprecated("Deprecated in Android API; retained for minSdk 14 compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_VOICE_SEARCH || resultCode != RESULT_OK) return
+        val spokenText = data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            ?.trim()
+            .orEmpty()
+        if (spokenText.isEmpty()) {
+            toast("Suara tidak dikenali. Coba ulangi.")
+            return
+        }
+        val input = activeSearchInput
+        if (input == null || !input.isShown) {
+            toast("Kolom pencarian tidak tersedia.")
+            return
+        }
+        input.setText(spokenText)
+        input.setSelection(input.text?.length ?: 0)
+        input.post { input.onEditorAction(EditorInfo.IME_ACTION_SEARCH) }
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
