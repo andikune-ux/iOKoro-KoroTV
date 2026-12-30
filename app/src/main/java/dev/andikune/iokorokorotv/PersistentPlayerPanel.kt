@@ -458,6 +458,9 @@ class PersistentPlayerPanel(
         }
     }
 
+    fun isVideoSurfaceFocusTarget(view: View): Boolean =
+        view === videoFrame || view === surface
+
     fun setUpcomingVideo(title: String?, thumbnailUrl: String?) {
         upcomingVideoTitle = title?.takeIf { it.isNotBlank() }
         upcomingPreviewTitle.text = upcomingVideoTitle.orEmpty()
