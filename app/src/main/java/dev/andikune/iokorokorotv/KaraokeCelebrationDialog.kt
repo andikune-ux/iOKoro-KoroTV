@@ -40,6 +40,7 @@ class KaraokeCelebrationDialog(
     private val onNext: () -> Unit
 ) {
     private val dialog = Dialog(context)
+    private var dialogRoot: View? = null
     private val handler = Handler(Looper.getMainLooper())
     private var fillAnimator: ValueAnimator? = null
     private var celebrationView: CelebrationEffectView? = null
@@ -193,6 +194,7 @@ class KaraokeCelebrationDialog(
         content.addView(actions, LinearLayout.LayoutParams(-1, actionHeight))
 
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialogRoot = root
         dialog.setContentView(root)
         dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
@@ -256,7 +258,27 @@ class KaraokeCelebrationDialog(
         fillAnimator = null
         celebrationView?.stop()
         stopApplause()
-        if (dialog.isShowing) dialog.dismiss()
+        val root = dialogRoot
+        if (dialog.isShowing && root != null) {
+            root.animate().cancel()
+            root.animate()
+                .alpha(0f)
+                .scaleX(0.985f)
+                .scaleY(0.985f)
+                .setDuration(180L)
+                .setInterpolator(DecelerateInterpolator())
+                .setListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        root.animate().setListener(null)
+                        if (dialog.isShowing) dialog.dismiss()
+                        dialogRoot = null
+                    }
+                })
+                .start()
+        } else {
+            if (dialog.isShowing) dialog.dismiss()
+            dialogRoot = null
+        }
     }
 
     private fun playApplause() {
