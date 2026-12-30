@@ -650,6 +650,7 @@ class MainActivity : Activity() {
         }
         gestureHost = host
         setContentView(host)
+        playerPanel.attachUpcomingPreviewToScreen(host)
         showHome()
         navItems.firstOrNull()?.requestFocus()
     }
