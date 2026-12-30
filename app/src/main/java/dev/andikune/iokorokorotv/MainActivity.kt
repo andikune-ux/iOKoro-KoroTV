@@ -557,12 +557,17 @@ class MainActivity : Activity() {
             isSmoothScrollingEnabled = true
             clipChildren = false
         }
-        val navContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val titles = if (ui.isCompactPhone) listOf("⌂", "♫", "♡") else listOf("⌂ Beranda", "♫ Antrian", "♡ Favorit")
+        val navContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, 0)
+        }
+        val titles = listOf("⌂ Beranda", "♫ Antrian", "♡ Favorit")
         navItems = titles.mapIndexed { index, title ->
-            label(title, if (ui.isCompactPhone) 12 else 14, if (index == 0) KoroTheme.textPrimary else KoroTheme.textSecondary, true).apply {
+            label(title, 14, if (index == 0) KoroTheme.textPrimary else KoroTheme.textSecondary, true).apply {
                 gravity = Gravity.CENTER
-                setPadding(ui.dp(if (ui.isCompactPhone) 8 else 10), ui.dp(10), ui.dp(if (ui.isCompactPhone) 8 else 10), ui.dp(10))
+                maxLines = 1
+                setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
@@ -578,9 +583,11 @@ class MainActivity : Activity() {
                 }
                 KoroMotion.animateFocus(this, index == activeSection, 1.025f, 180L)
                 setOnClickListener { showSection(index) }
-            }.also { navContainer.addView(it, LinearLayout.LayoutParams(-2, ui.touchHeight(46))) }
+            }.also {
+                navContainer.addView(it, LinearLayout.LayoutParams(ui.dp(150), ui.touchHeight(46)))
+            }
         }
-        navScroll.addView(navContainer)
+        navScroll.addView(navContainer, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         header.addView(navScroll, LinearLayout.LayoutParams(0, ui.dp(54), 1f))
         val clock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
