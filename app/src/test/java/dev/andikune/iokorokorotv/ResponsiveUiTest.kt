@@ -11,6 +11,26 @@ class ResponsiveUiTest {
         assertEquals(1.0f, ResponsiveUi.calculateScale(1280, 720, true), 0.001f)
     }
 
+    @Test fun tvCanvasUsesOneFixedSixteenByNineBaseline() {
+        assertEquals(960, ResponsiveUi.TV_CANVAS_WIDTH_DP)
+        assertEquals(540, ResponsiveUi.TV_CANVAS_HEIGHT_DP)
+        assertEquals(16f / 9f,
+            ResponsiveUi.TV_CANVAS_WIDTH_DP.toFloat() / ResponsiveUi.TV_CANVAS_HEIGHT_DP,
+            0.001f)
+    }
+
+    @Test fun fitScaleKeepsTheEntireCanvasInsideTheViewport() {
+        val scale = ResponsiveUi.calculateFitScale(820, 360, 1920, 1080)
+        assertEquals(1f / 3f, scale, 0.001f)
+        assertTrue(1920f * scale <= 820f)
+        assertTrue(1080f * scale <= 360f)
+    }
+
+    @Test fun fitScaleUsesTheNarrowerViewportDimension() {
+        assertEquals(0.5f, ResponsiveUi.calculateFitScale(960, 540, 1920, 1080), 0.001f)
+        assertEquals(0.25f, ResponsiveUi.calculateFitScale(480, 540, 1920, 1080), 0.001f)
+    }
+
     @Test fun developerZoomIsClampedToSupportedRange() {
         assertEquals(ResponsiveUi.MIN_SCALE, ResponsiveUi.normalizeScale(0.2f), 0.001f)
         assertEquals(ResponsiveUi.MAX_SCALE, ResponsiveUi.normalizeScale(2.0f), 0.001f)
