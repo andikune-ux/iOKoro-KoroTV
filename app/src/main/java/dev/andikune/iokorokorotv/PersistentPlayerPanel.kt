@@ -498,13 +498,16 @@ class PersistentPlayerPanel(
                 .translationY(ui.dp(8).toFloat())
                 .setDuration(180L)
                 .setInterpolator(android.view.animation.DecelerateInterpolator())
-                .withEndAction {
-                    if (!released && upcomingPreview.alpha < 0.05f) {
-                        upcomingPreview.visibility = View.GONE
-                        upcomingPreview.alpha = 1f
-                        upcomingPreview.translationY = 0f
+                .setListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        upcomingPreview.animate().setListener(null)
+                        if (!released && upcomingPreview.alpha < 0.05f) {
+                            upcomingPreview.visibility = View.GONE
+                            upcomingPreview.alpha = 1f
+                            upcomingPreview.translationY = 0f
+                        }
                     }
-                }
+                })
                 .start()
         }
     }
