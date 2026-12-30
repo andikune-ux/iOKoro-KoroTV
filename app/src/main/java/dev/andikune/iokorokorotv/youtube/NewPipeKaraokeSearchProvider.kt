@@ -298,7 +298,20 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                 put("matchType", item.matchType.name)
             })
         }
-        prefs.edit()
+        val index = runCatching {
+            val saved = JSONArray(prefs.getString(SEARCH_CACHE_INDEX, null) ?: "[]")
+            (0 until saved.length()).mapNotNull { saved.optString(it).takeIf { value -> value.isNotBlank() } }
+                .toMutableList()
+        }.getOrDefault(mutableListOf())
+        index.remove(key)
+        index.add(key)
+        val editor = prefs.edit()
+        while (index.size > MAX_CACHED_QUERIES) {
+            val expiredKey = index.removeAt(0)
+            editor.remove("${expiredKey}_items")
+            editor.remove("${expiredKey}_time")
+        }
+        editor.putString(SEARCH_CACHE_INDEX, JSONArray(index).toString())
             .putString("${key}_items", array.toString())
             .putLong("${key}_time", System.currentTimeMillis())
             .apply()
@@ -615,6 +628,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         private const val PERSISTENT_SEARCH_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
         private const val MAX_CACHED_SEARCH_RESULTS = 60
         private const val SEARCH_PREFS = "iokoro_search_cache"
+        private const val SEARCH_CACHE_INDEX = "query_index"
         private const val STREAM_CACHE_TTL_MS = 150 * 1000L
         private const val MAX_CACHED_QUERIES = 30
         private const val MAX_CACHED_STREAMS = 24
