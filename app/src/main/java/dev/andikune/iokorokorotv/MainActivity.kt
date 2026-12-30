@@ -534,6 +534,8 @@ class MainActivity : Activity() {
                 addView(label("Karaoke & Media Player", 9, KoroTheme.textSecondary, false))
             }
             addView(brandText, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(9) })
+            KoroMotion.animateIn(logo, 80L, ui.px(5).toFloat(), 300L)
+            KoroMotion.animateIn(brandText, 130L, ui.px(4).toFloat(), 320L)
         }
         header.addView(brand, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 142 else 238), ui.dp(54)))
         val navScroll = HorizontalScrollView(this).apply {
@@ -781,6 +783,7 @@ class MainActivity : Activity() {
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         params.bottomMargin = ui.gap(14)
         content.addView(panel, params)
+        KoroMotion.animateIn(panel, 0L, ui.px(8).toFloat(), 260L)
     }
 
     private fun addRecommendationsSection() {
@@ -827,6 +830,7 @@ class MainActivity : Activity() {
             ui.dp((recommendationRowHeight + recommendationRowGap) * 6))
         recommendationListScroll.post { restoreRecommendationPosition() }
         content.addView(card, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        KoroMotion.animateIn(card, 55L, ui.px(9).toFloat(), 280L)
         recommendationSectionCard = card
         applyDeveloperTextSelection(container, isCopyTextEnabled())
     }
