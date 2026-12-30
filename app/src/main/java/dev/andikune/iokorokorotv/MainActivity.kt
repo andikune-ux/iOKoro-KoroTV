@@ -76,6 +76,7 @@ class MainActivity : Activity() {
     private var recommendationFocusedVideoId: String? = null
     private lateinit var recommendationProvider: NewPipeKaraokeSearchProvider
     private val thumbnailExecutor = Executors.newFixedThreadPool(3)
+    private val thumbnailRequests = java.util.Collections.synchronizedMap(java.util.WeakHashMap<ImageView, String>())
     private val thumbnailMemoryCache = object : LruCache<String, android.graphics.Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: android.graphics.Bitmap): Int =
             (value.byteCount / 1024).coerceAtLeast(1)
@@ -832,12 +833,18 @@ class MainActivity : Activity() {
         recommendationListScroll.addView(container, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
+        recommendationListScroll.viewTreeObserver.addOnScrollChangedListener {
+            loadVisibleRecommendationThumbnails()
+        }
         // Tampilkan enam baris rekomendasi sekaligus; guliran tetap berada di dalam daftar.
         val recommendationRowHeight = if (ui.isCompactPhone) 46 else 76
         val recommendationRowGap = 5
         card.addView(recommendationListScroll, ViewGroup.LayoutParams.MATCH_PARENT,
             ui.dp((recommendationRowHeight + recommendationRowGap) * 6))
-        recommendationListScroll.post { restoreRecommendationPosition() }
+        recommendationListScroll.post {
+            restoreRecommendationPosition()
+            loadVisibleRecommendationThumbnails()
+        }
         content.addView(card, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         KoroMotion.animateIn(card, 55L, ui.px(9).toFloat(), 280L)
         recommendationSectionCard = card
@@ -963,8 +970,8 @@ class MainActivity : Activity() {
                 contentDescription = "Thumbnail ${item.title}"
             }
             recommendationThumbnail = thumbnail
+            thumbnail.tag = item.thumbnailUrl
             row.addView(thumbnail, LinearLayout.LayoutParams(ui.dp(if (ui.isCompactPhone) 54 else 104), ui.dp(if (ui.isCompactPhone) 34 else 60)))
-            loadThumbnail(item.thumbnailUrl, thumbnail)
             val details = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -979,6 +986,21 @@ class MainActivity : Activity() {
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 46 else 76))
             lp.bottomMargin = ui.dp(5)
             container.addView(row, lp)
+        }
+        recommendationScroll?.post { loadVisibleRecommendationThumbnails() }
+    }
+
+    private fun loadVisibleRecommendationThumbnails() {
+        val scroll = recommendationScroll ?: return
+        val container = recommendationContainer ?: return
+        if (scroll.height <= 0) return
+        val viewportTop = scroll.scrollY
+        val viewportBottom = viewportTop + scroll.height
+        for (index in 0 until container.childCount) {
+            val row = container.getChildAt(index)
+            if (row.bottom < viewportTop || row.top > viewportBottom) continue
+            val image = row.getChildAt(0) as? ImageView ?: continue
+            loadThumbnail(image.tag as? String, image)
         }
     }
 
@@ -1008,7 +1030,8 @@ class MainActivity : Activity() {
 
     private fun loadThumbnail(url: String?, imageView: ImageView) {
         if (url.isNullOrBlank()) return
-        imageView.tag = url
+        if (thumbnailRequests[imageView] == url) return
+        thumbnailRequests[imageView] = url
         thumbnailMemoryCache.get(url)?.let { cached ->
             imageView.setImageBitmap(cached)
             return
@@ -1055,6 +1078,7 @@ class MainActivity : Activity() {
                     }
                 }
             } else {
+                thumbnailRequests.remove(imageView)
                 runCatching { cacheFile.delete() }
             }
         }
@@ -1897,6 +1921,7 @@ class MainActivity : Activity() {
         if (::recommendationProvider.isInitialized) recommendationProvider.shutdown()
         thumbnailExecutor.shutdownNow()
         thumbnailMemoryCache.evictAll()
+        thumbnailRequests.clear()
         if (::playerPanel.isInitialized) playerPanel.release()
         database.close()
         if (::updateChecker.isInitialized) updateChecker.shutdown()
