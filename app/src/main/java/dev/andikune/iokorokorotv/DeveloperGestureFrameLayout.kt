@@ -7,8 +7,9 @@ import android.widget.FrameLayout
 import kotlin.math.abs
 
 /**
- * Two-finger zoom is opt-in. Normal one-finger input and D-pad events are
- * passed through unchanged. A pinch cancels the pending child touch sequence.
+ * Host untuk kanvas TV tetap. Kanvas selalu di-fit ke viewport terlebih dahulu,
+ * lalu faktor pinch zoom diterapkan di atas faktor fit tersebut.
+ * Input satu jari dan D-pad tetap diteruskan ke komponen seperti biasa.
  */
 class DeveloperGestureFrameLayout(
     context: Context,
@@ -59,14 +60,24 @@ class DeveloperGestureFrameLayout(
 
     private fun applyScale() {
         val child = getChildAt(0) ?: return
-        child.pivotX = width / 2f
-        child.pivotY = height / 2f
-        child.scaleX = currentScale
-        child.scaleY = currentScale
+        val childWidth = child.width.takeIf { it > 0 } ?: child.measuredWidth
+        val childHeight = child.height.takeIf { it > 0 } ?: child.measuredHeight
+        if (width <= 0 || height <= 0 || childWidth <= 0 || childHeight <= 0) return
+
+        val fitScale = ResponsiveUi.calculateFitScale(width, height, childWidth, childHeight)
+        child.pivotX = childWidth / 2f
+        child.pivotY = childHeight / 2f
+        child.scaleX = fitScale * currentScale
+        child.scaleY = fitScale * currentScale
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        applyScale()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
         applyScale()
     }
 
