@@ -1235,63 +1235,83 @@ class MainActivity : Activity() {
     }
 
     private fun addSearchResult(parent: LinearLayout, item: KaraokeSearchResult) {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(if (ui.isCompactPhone) 7 else 18), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 18), ui.dp(if (ui.isCompactPhone) 7 else 16))
-            setBackgroundDrawable(focusBackground(KoroTheme.surfaceRaised, 18))
+        // Samakan susunan, ukuran thumbnail, tinggi baris, dan teks dengan rekomendasi.
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
             contentDescription = "Putar ${item.title}"
+            tag = item.videoId
+            setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7))
+            setBackgroundDrawable(focusBackground(KoroTheme.surface, 14))
             setOnClickListener { showVideoActionDialog(item) }
         }
-        card.addView(label(item.title, if (ui.isCompactPhone) 11 else 17, KoroTheme.textPrimary, true).apply { maxLines = 2 })
-        val matchLabel = TextView(this).apply {
-            text = item.matchType.name.replace('_', ' ')
-            textSize = ui.sp(if (ui.isCompactPhone) 8f else 10f)
-            setTextColor(Color.rgb(221, 210, 255))
-            setPadding(ui.dp(if (ui.isCompactPhone) 5 else 10), ui.dp(4), ui.dp(if (ui.isCompactPhone) 5 else 10), ui.dp(4))
-            setBackgroundDrawable(rounded(Color.rgb(61, 43, 96), 20))
-        }
-        card.addView(matchLabel, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.gap(if (ui.isCompactPhone) 3 else 7) })
-        if (!ui.isCompactPhone) card.addView(label(item.channelName, 12, KoroTheme.textSecondary, false).apply { setPadding(0, ui.dp(4), 0, ui.dp(10)) })
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-        }
-        val playAction = actionButton("PILIH AKSI") { showVideoActionDialog(item) }
-        val favoriteButton = actionButton(if (database.isFavorite(item.videoId)) "★ FAVORIT" else "♡ FAVORIT") { }
-        favoriteButton.setOnClickListener {
-            if (database.isFavorite(item.videoId)) {
-                database.removeFavorite(item.videoId)
-                favoriteButton.text = "♡ FAVORIT"
-                toast("Dihapus dari favorit")
-            } else {
-                database.addFavorite(item.videoId, item.title, item.channelName)
-                favoriteButton.text = "★ FAVORIT"
-                toast("Disimpan ke favorit")
+        KoroMotion.bindFocus(row, ui.focusScale, ui.focusDurationMs)
+
+        var resultThumbnail: ImageView? = null
+        row.setOnFocusChangeListener { focusedView, hasFocus ->
+            KoroMotion.animateFocus(focusedView, hasFocus, ui.focusScale, ui.focusDurationMs)
+            resultThumbnail?.let { image ->
+                image.animate()
+                    .scaleX(if (hasFocus) 1.07f else 1f)
+                    .scaleY(if (hasFocus) 1.07f else 1f)
+                    .translationY(if (hasFocus) -ui.dp(1).toFloat() else 0f)
+                    .alpha(if (hasFocus) 1f else 0.94f)
+                    .setDuration(if (hasFocus) 170L else 190L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .start()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    image.elevation = if (hasFocus) ui.dp(7).toFloat() else ui.dp(1).toFloat()
+                }
+            }
+            if (hasFocus) {
+                focusedView.post {
+                    focusedView.requestRectangleOnScreen(
+                        android.graphics.Rect(0, 0, focusedView.width, focusedView.height), true
+                    )
+                }
             }
         }
-        val actionsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+
+        val thumbnail = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundDrawable(rounded(KoroTheme.surfaceRaised, 11))
+            contentDescription = "Thumbnail ${item.title}"
+            tag = item.thumbnailUrl
         }
-        val buttonHeight = ui.touchHeight(if (ui.isCompactPhone) 38 else 48)
-        listOf(playAction, favoriteButton).forEachIndexed { index, button ->
-            button.textSize = ui.sp(if (ui.isCompactPhone) 9f else 14f)
-            button.minWidth = ui.dp(if (ui.isCompactPhone) 58 else 96)
-            actions.addView(button, LinearLayout.LayoutParams(-2, buttonHeight).apply {
-                if (index > 0) leftMargin = ui.gap(if (ui.isCompactPhone) 4 else 6)
-            })
+        resultThumbnail = thumbnail
+        row.addView(
+            thumbnail,
+            LinearLayout.LayoutParams(
+                ui.dp(if (ui.isCompactPhone) 54 else 104),
+                ui.dp(if (ui.isCompactPhone) 34 else 60)
+            )
+        )
+
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ui.dp(10), 0, ui.dp(4), 0)
         }
-        actionsScroll.addView(actions, FrameLayout.LayoutParams(-2, -2))
-        keepFocusedChildVisible(actionsScroll, actions)
-        card.addView(actionsScroll, ViewGroup.LayoutParams.MATCH_PARENT, buttonHeight + ui.gap(4))
-        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, 0, 0, ui.gap(12))
-        parent.addView(card, lp)
-        KoroMotion.bindFocus(card, ui.focusScale, ui.focusDurationMs)
-        KoroMotion.animateIn(card, (parent.childCount - 1).coerceAtLeast(0) * 34L, ui.px(8).toFloat(), ui.entranceDurationMs)
+        details.addView(label(item.title, if (ui.isCompactPhone) 9 else 13, KoroTheme.textPrimary, true).apply {
+            maxLines = 2
+        })
+        details.addView(label(item.channelName.ifBlank { "Karaoke" }, 10, KoroTheme.textSecondary, false).apply {
+            maxLines = 1
+            setPadding(0, ui.dp(3), 0, 0)
+        })
+        row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        val lp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ui.dp(if (ui.isCompactPhone) 46 else 76)
+        )
+        lp.bottomMargin = ui.dp(5)
+        parent.addView(row, lp)
+        KoroMotion.animateIn(row, (parent.childCount - 1).coerceAtLeast(0) * 42L, ui.px(8).toFloat(), ui.entranceDurationMs)
+        thumbnail.post { loadThumbnail(item.thumbnailUrl, thumbnail) }
     }
 
     private fun resolveAndPlay(item: KaraokeSearchResult, queueItems: List<QueueItem>? = null, queueIndex: Int = -1) {
