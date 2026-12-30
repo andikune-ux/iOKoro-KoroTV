@@ -1675,6 +1675,13 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && ::playerPanel.isInitialized) {
+            playerPanel.registerUserActivity()
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && ::playerPanel.isInitialized) {
             playerPanel.registerUserActivity()
