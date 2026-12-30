@@ -624,6 +624,12 @@ class MainActivity : Activity() {
         playerPanel.onPlaybackCompleted = { showKaraokeCelebration() }
         playerPanel.onRequestFullscreen = { enterPlayerFullscreen() }
         playerPanel.onRequestExitFullscreen = { exitPlayerFullscreen() }
+        playerPanel.canAutoEnterFullscreen = {
+            !activityDestroyed &&
+                !isFinishing &&
+                activeSearchInput?.hasFocus() != true &&
+                !isSoftKeyboardVisible()
+        }
         playerPanel.onQueueItemSelected = { selected ->
             showVideoActionDialog(
                 KaraokeSearchResult(selected.videoId, selected.title, selected.channel, null, null,
@@ -770,6 +776,16 @@ class MainActivity : Activity() {
             setBackgroundDrawable(rounded(KoroTheme.background, 14))
         }
         activeSearchInput = input
+        input.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && ::playerPanel.isInitialized) playerPanel.registerUserActivity()
+        }
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (::playerPanel.isInitialized) playerPanel.registerUserActivity()
+            }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
         panel.addView(input, ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 38 else 54))
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val performSearch: () -> Unit = {
@@ -1803,10 +1819,22 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && ::playerPanel.isInitialized) {
+        if (::playerPanel.isInitialized &&
+            event.actionMasked != android.view.MotionEvent.ACTION_CANCEL &&
+            event.actionMasked != android.view.MotionEvent.ACTION_HOVER_MOVE) {
+            // Seluruh aktivitas sentuhan, termasuk geser/scroll, mereset penghitung idle.
             playerPanel.registerUserActivity()
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    private fun isSoftKeyboardVisible(): Boolean {
+        val decor = window.decorView
+        val visibleFrame = android.graphics.Rect()
+        decor.getWindowVisibleDisplayFrame(visibleFrame)
+        val totalHeight = decor.rootView.height
+        val obscuredHeight = totalHeight - visibleFrame.bottom
+        return obscuredHeight > (totalHeight * 0.18f).toInt()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
