@@ -1873,20 +1873,25 @@ class MainActivity : Activity() {
         if (event.action == KeyEvent.ACTION_DOWN && ::body.isInitialized && ::playerPanel.isInitialized) {
             val focused = currentFocus
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
-                event.repeatCount >= 2 &&
                 focused != null &&
+                focused !is EditText &&
                 recommendationSectionCard?.let { isDescendantOf(focused, it) } == true
             ) {
-                val nextSection = focusableAfterRecommendation()
-                if (nextSection != null) {
-                    nextSection.requestFocus()
-                    return true
+                // Gunakan navigasi native terlebih dahulu. Jika tidak ada target
+                // valid di dalam area konten, pindah ke bagian setelah rekomendasi.
+                val next = android.view.FocusFinder.getInstance()
+                    .findNextFocus(body, focused, View.FOCUS_DOWN)
+                if (next == null || !isDescendantOf(next, content)) {
+                    val nextSection = focusableAfterRecommendation()
+                    if (nextSection != null) {
+                        nextSection.requestFocus()
+                        return true
+                    }
                 }
             }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && focused != null && isDescendantOf(focused, playerPanel)) {
                 val target = firstFocusable(content)
-                if (target != null) {
-                    target.requestFocus()
+                if (target != null && target.requestFocus()) {
                     return true
                 }
             }
@@ -1921,7 +1926,15 @@ class MainActivity : Activity() {
     }
 
     private fun firstFocusable(view: View): View? {
-        if (view.isFocusable && view.visibility == View.VISIBLE && view.isEnabled) return view
+        // Jangan memilih child dari container yang tersembunyi/nonaktif.
+        var ancestor: View? = view
+        while (ancestor != null) {
+            if (ancestor.visibility != View.VISIBLE || !ancestor.isEnabled) return null
+            ancestor = ancestor.parent as? View
+        }
+        if (view.isFocusable && view.isEnabled && view.visibility == View.VISIBLE &&
+            view.isShown && view.isFocusableInTouchMode
+        ) return view
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) {
                 val found = firstFocusable(view.getChildAt(index))
