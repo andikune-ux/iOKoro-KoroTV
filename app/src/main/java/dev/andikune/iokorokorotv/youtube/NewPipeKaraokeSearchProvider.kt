@@ -183,27 +183,28 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
             val task = recommendationExecutor.submit {
                 val result = runCatching { fetchRecommendationTerm(term) }
                 if (recommendationGeneration.get() != generation) return@submit
-                val snapshot: List<KaraokeSearchResult>
                 synchronized(found) {
                     result.onSuccess { items ->
                         items.forEach { found.putIfAbsent(it.videoId, it) }
                     }.onFailure { error ->
                         failures.compareAndSet(null, error)
                     }
-                    snapshot = found.values.take(MAX_RECOMMENDATIONS).toList()
-                }
-                val isFinal = remaining.decrementAndGet() == 0
-                if (isFinal) {
-                    if (snapshot.isNotEmpty()) {
-                        writeRecommendationCache(snapshot)
-                        callback(Result.success(snapshot), true)
-                    } else {
-                        callback(Result.failure(
-                            failures.get() ?: IllegalStateException("YouTube tidak mengembalikan rekomendasi.")
-                        ), true)
+                    val snapshot = found.values.take(MAX_RECOMMENDATIONS).toList()
+                    val isFinal = remaining.decrementAndGet() == 0
+                    // Keep callback posting in the same lock so the final update cannot be
+                    // overtaken by a slower partial callback from another worker.
+                    if (isFinal) {
+                        if (snapshot.isNotEmpty()) {
+                            writeRecommendationCache(snapshot)
+                            callback(Result.success(snapshot), true)
+                        } else {
+                            callback(Result.failure(
+                                failures.get() ?: IllegalStateException("YouTube tidak mengembalikan rekomendasi.")
+                            ), true)
+                        }
+                    } else if (result.isSuccess && snapshot.isNotEmpty()) {
+                        callback(Result.success(snapshot), false)
                     }
-                } else if (result.isSuccess && snapshot.isNotEmpty()) {
-                    callback(Result.success(snapshot), false)
                 }
             }
             recommendationTasks.add(task)
