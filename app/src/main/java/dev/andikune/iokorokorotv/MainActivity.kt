@@ -441,6 +441,7 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
             queueButton.requestFocus()
+            KoroMotion.animateIn(panel, 0L, ui.px(10).toFloat(), 260L)
         }
         dialog.show()
     }
@@ -472,6 +473,7 @@ class MainActivity : Activity() {
             ).apply { cornerRadius = ui.dp(13).toFloat() })
             setOnClickListener { action() }
             KoroMotion.bindFocus(this, ui.focusScale, ui.focusDurationMs)
+            KoroMotion.bindPress(this)
         }
     }
 
