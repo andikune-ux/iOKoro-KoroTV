@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.andikune.iokorokorotv.data.QueueItem
@@ -34,6 +35,11 @@ class PersistentPlayerPanel(
     private lateinit var surface: SurfaceView
     private lateinit var placeholder: TextView
     private lateinit var welcomeView: WelcomeAnimationView
+    private lateinit var upcomingPreview: LinearLayout
+    private lateinit var upcomingPreviewThumbnail: ImageView
+    private lateinit var upcomingPreviewTitle: TextView
+    private var upcomingVideoTitle: String? = null
+    var onLoadUpcomingThumbnail: ((String?, ImageView) -> Unit)? = null
     private val handler = Handler(Looper.getMainLooper())
     private var released = false
     private var playbackErrorHandler: ((String) -> Unit)? = null
@@ -79,6 +85,7 @@ class PersistentPlayerPanel(
         override fun run() {
             if (released) return
             if (playback.isPlaying()) {
+                updateUpcomingPreviewForPosition()
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (!wasPlaying) {
                     wasPlaying = true
@@ -180,6 +187,64 @@ class PersistentPlayerPanel(
         }
         placeholder.visibility = View.GONE
         videoFrame.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
+
+        upcomingPreviewThumbnail = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                setColor(KoroTheme.surfaceRaised)
+                cornerRadius = ui.dp(8).toFloat()
+            })
+            contentDescription = "Thumbnail video berikutnya"
+        }
+        upcomingPreviewTitle = TextView(context).apply {
+            textSize = ui.sp(if (ui.isCompactPhone) 9f else 12f)
+            setTextColor(KoroTheme.textPrimary)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        upcomingPreview = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ui.dp(7), ui.dp(6), ui.dp(9), ui.dp(6))
+            setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xE6101726.toInt())
+                cornerRadius = ui.dp(12).toFloat()
+                setStroke(ui.dp(1), 0x665E6D89)
+            })
+            visibility = View.GONE
+            isFocusable = false
+            isClickable = false
+            addView(upcomingPreviewThumbnail, LayoutParams(
+                ui.dp(if (ui.isCompactPhone) 58 else 88),
+                ui.dp(if (ui.isCompactPhone) 38 else 54)
+            ))
+            val previewDetails = LinearLayout(context).apply {
+                orientation = VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(ui.dp(7), 0, 0, 0)
+                addView(TextView(context).apply {
+                    text = "BERIKUTNYA"
+                    textSize = ui.sp(if (ui.isCompactPhone) 7f else 9f)
+                    setTextColor(KoroTheme.accent)
+                    typeface = Typeface.DEFAULT_BOLD
+                }, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
+                addView(upcomingPreviewTitle, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
+            }
+            addView(previewDetails, LayoutParams(
+                ui.dp(if (ui.isCompactPhone) 112 else 190),
+                LayoutParams.WRAP_CONTENT
+            ))
+        }
+        videoFrame.addView(upcomingPreview, FrameLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.RIGHT
+        ).apply {
+            rightMargin = ui.dp(8)
+            bottomMargin = ui.dp(if (ui.isCompactPhone) 8 else 12)
+            leftMargin = ui.dp(8)
+        })
         addView(videoFrame, LayoutParams(-1, -2))
         playback.attach(surface)
 
@@ -282,6 +347,7 @@ class PersistentPlayerPanel(
         playback.setOnCompletionListener {
             post {
                 if (!released) {
+                    upcomingPreview.visibility = View.GONE
                     keepScreenOn = false
                     celebrationActive = true
                     if (fullscreenPresentation) onRequestExitFullscreen?.invoke()
@@ -380,6 +446,28 @@ class PersistentPlayerPanel(
         }
     }
 
+    fun setUpcomingVideo(title: String?, thumbnailUrl: String?) {
+        upcomingVideoTitle = title?.takeIf { it.isNotBlank() }
+        upcomingPreviewTitle.text = upcomingVideoTitle.orEmpty()
+        upcomingPreviewThumbnail.setImageDrawable(null)
+        upcomingPreviewThumbnail.tag = thumbnailUrl
+        if (upcomingVideoTitle == null) {
+            upcomingPreview.visibility = View.GONE
+        } else if (!thumbnailUrl.isNullOrBlank()) {
+            onLoadUpcomingThumbnail?.invoke(thumbnailUrl, upcomingPreviewThumbnail)
+        }
+    }
+
+    private fun updateUpcomingPreviewForPosition() {
+        val duration = playback.durationMs()
+        val remaining = duration - playback.positionMs()
+        val shouldShow = !celebrationActive &&
+            !upcomingVideoTitle.isNullOrBlank() &&
+            duration > 0L &&
+            remaining in 1L..30_000L
+        upcomingPreview.visibility = if (shouldShow) View.VISIBLE else View.GONE
+    }
+
     fun registerUserActivity() {
         lastUserActivityAt = android.os.SystemClock.elapsedRealtime()
     }
@@ -420,6 +508,7 @@ class PersistentPlayerPanel(
     fun isFullscreenPresentation(): Boolean = fullscreenPresentation
 
     fun showLoading(title: String, channel: String, message: String = "MENGAMBIL STREAM VIDEO…") {
+        upcomingPreview.visibility = View.GONE
         keepScreenOn = true
         if (fullscreenPresentation) onRequestExitFullscreen?.invoke()
         titleLabel.text = title
@@ -474,6 +563,7 @@ class PersistentPlayerPanel(
     fun release() {
         if (released) return
         released = true
+        upcomingPreview.visibility = View.GONE
         handler.removeCallbacks(ticker)
         playback.release()
     }
