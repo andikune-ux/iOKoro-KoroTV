@@ -795,10 +795,11 @@ class MainActivity : Activity() {
             setPadding(ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 14), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 14))
             setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
-        val searchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        // Search selalu memakai kartu penuh; saat idle hanya ikon di sisi kiri yang terlihat.
+        val searchRow = FrameLayout(this).apply {
+            background = rounded(KoroTheme.background, 18)
         }
+        val searchHeight = ui.dp(if (ui.isCompactPhone) 42 else 54)
         val input = EditText(this).apply {
             hint = "Cari karaoke"
             inputType = InputType.TYPE_CLASS_TEXT
@@ -807,34 +808,36 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             textSize = ui.sp(if (ui.isCompactPhone) 11f else 16f)
             setSingleLine(true)
-            setPadding(ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 12), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 12))
+            setPadding(ui.dp(54), ui.dp(if (ui.isCompactPhone) 7 else 12), ui.dp(16), ui.dp(if (ui.isCompactPhone) 7 else 12))
             isFocusable = true
             isFocusableInTouchMode = true
-            setBackgroundDrawable(rounded(KoroTheme.background, 14))
+            setBackgroundColor(Color.TRANSPARENT)
+            visibility = View.GONE
         }
         activeSearchInput = input
         val searchIcon = TextView(this).apply {
             text = "⌕"
-            textSize = ui.sp(27f)
+            textSize = ui.sp(if (ui.isCompactPhone) 27f else 30f)
             gravity = Gravity.CENTER
             setTextColor(KoroTheme.textPrimary)
             contentDescription = "Buka pencarian karaoke"
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
-            setBackgroundDrawable(focusBackground(KoroTheme.background, 14))
-            visibility = View.GONE
+            background = focusBackground(Color.TRANSPARENT, 18)
         }
-        val inputParams = LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 38 else 54), 1f)
-        searchRow.addView(input, inputParams)
-        searchRow.addView(searchIcon, LinearLayout.LayoutParams(ui.dp(48), ui.dp(if (ui.isCompactPhone) 38 else 54)))
-        panel.addView(searchRow, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        searchRow.addView(input, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        searchRow.addView(searchIcon, FrameLayout.LayoutParams(
+            ui.dp(54), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START or Gravity.CENTER_VERTICAL
+        ))
+        panel.addView(searchRow, ViewGroup.LayoutParams.MATCH_PARENT, searchHeight)
 
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         lateinit var searchButton: Button
         fun setSearchExpanded(expanded: Boolean, focusInput: Boolean = false) {
-            // Ikon Search tetap terlihat sepanjang halaman Home aktif,
-            // baik input sedang terbuka maupun mengecil.
+            // Kartu Search tetap selebar area yang tersedia; hanya teks input yang dibuka/tutup.
             searchIcon.visibility = View.VISIBLE
             if (expanded) {
                 input.visibility = View.VISIBLE
@@ -865,6 +868,8 @@ class MainActivity : Activity() {
             setSearchExpanded(true, focusInput = true)
             if (::playerPanel.isInitialized) playerPanel.registerUserActivity()
         }
+        // Kondisi awal: kartu panjang tetap tampil dengan ikon saja.
+        setSearchExpanded(false)
         searchIcon.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus && ::playerPanel.isInitialized) playerPanel.registerUserActivity()
         }
