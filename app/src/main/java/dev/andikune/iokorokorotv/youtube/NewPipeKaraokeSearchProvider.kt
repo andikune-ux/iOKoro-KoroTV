@@ -110,7 +110,10 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
             val result = runCatching {
                 initializeExtractor()
                 val tasks = terms.mapIndexed { index, term ->
-                    searchExecutor.submit<Pair<Int, List<KaraokeSearchResult>>> {
+                    check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                        "Pencarian dibatalkan."
+                    }
+                    val task = searchExecutor.submit<Pair<Int, List<KaraokeSearchResult>>> {
                         check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
                         val service = NewPipe.getService("YouTube")
                         val handler = service.searchQHFactory.fromQuery(term, emptyList(), "")
@@ -133,7 +136,12 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                             }
                             .toList()
                         index to items
-                    }.also { task -> searchTasks.add(task) }
+                    }
+                    synchronized(searchTasks) {
+                        if (searchGeneration.get() == generation) searchTasks.add(task)
+                        else task.cancel(true)
+                    }
+                    task
                 }
 
                 val orderedResults = tasks.map { it.get() }.sortedBy { it.first }
