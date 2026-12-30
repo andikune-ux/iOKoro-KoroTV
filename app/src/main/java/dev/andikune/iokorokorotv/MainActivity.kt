@@ -419,9 +419,17 @@ class MainActivity : Activity() {
             (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(560)),
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        if (downloadCurrentState == UpdateDownloadService.STATE_COMPLETED) downloadInstallButton?.requestFocus()
-        else if (downloadCurrentState == UpdateDownloadService.STATE_DOWNLOADING || downloadCurrentState == UpdateDownloadService.STATE_PAUSED) downloadPauseButton?.requestFocus()
-        else footer.requestFocus()
+        // Dialog uses its own window: wait until that window is attached and focused
+        // before requesting the initial D-pad target so its focus outline is drawn.
+        val initialFocusTarget = when (downloadCurrentState) {
+            UpdateDownloadService.STATE_COMPLETED -> downloadInstallButton
+            UpdateDownloadService.STATE_DOWNLOADING,
+            UpdateDownloadService.STATE_PAUSED -> downloadPauseButton
+            else -> footer
+        }
+        dialog.window?.decorView?.post {
+            initialFocusTarget?.takeIf { it.isShown && it.isEnabled }?.requestFocus()
+        }
         KoroMotion.animateIn(outer, 0L, 12f)
     }
 
