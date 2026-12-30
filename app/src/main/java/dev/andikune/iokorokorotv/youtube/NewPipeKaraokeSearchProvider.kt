@@ -39,7 +39,7 @@ data class ResolvedKaraokeStream(
 
 /**
  * Search/stream resolution adapter following iOMus NewPipeExtractor flow.
- * Playback remains owned by iOKoro-KoroTV's PlayerActivity and PlaybackManager.
+ * Playback is owned by MainActivity's PersistentPlayerPanel and PlaybackManager.
  */
 class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : KaraokeSearchProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
