@@ -121,7 +121,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                     check(searchGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
                         "Pencarian dibatalkan."
                     }
-                    val task = completion.submit<Pair<Int, Result<List<KaraokeSearchResult>>>> {
+                    val task = completion.submit {
                         val termResult = runCatching {
                             check(!Thread.currentThread().isInterrupted) { "Pencarian dibatalkan." }
                             val service = NewPipe.getService("YouTube")
