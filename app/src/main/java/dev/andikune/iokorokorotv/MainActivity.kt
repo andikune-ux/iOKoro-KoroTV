@@ -33,8 +33,11 @@ import android.widget.TextView
 import android.widget.Switch
 import android.os.Handler
 import android.os.Looper
+import android.util.LruCache
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.Executors
 import dev.andikune.iokorokorotv.data.KaraokeDatabase
 import dev.andikune.iokorokorotv.data.QueueItem
@@ -45,6 +48,7 @@ private const val UI_SETTINGS_PREFS = "iokoro_ui_settings"
 private const val KEY_GESTURE_ENABLED = "developer_gesture_enabled"
 private const val KEY_COPY_TEXT_ENABLED = "developer_copy_text_enabled"
 private const val KEY_UI_SCALE = "developer_ui_scale"
+private const val MAX_THUMBNAIL_CACHE_BYTES = 24L * 1024L * 1024L
 
 class MainActivity : Activity() {
     private val karaokeProvider = NewPipeKaraokeSearchProvider()
@@ -70,8 +74,12 @@ class MainActivity : Activity() {
     private var recommendationItems: List<KaraokeSearchResult> = emptyList()
     private var recommendationScrollY = 0
     private var recommendationFocusedVideoId: String? = null
-    private val recommendationProvider = NewPipeKaraokeSearchProvider()
+    private lateinit var recommendationProvider: NewPipeKaraokeSearchProvider
     private val thumbnailExecutor = Executors.newFixedThreadPool(3)
+    private val thumbnailMemoryCache = object : LruCache<String, android.graphics.Bitmap>(4 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap): Int =
+            (value.byteCount / 1024).coerceAtLeast(1)
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeQueue: List<QueueItem> = emptyList()
     private var activeQueueIndex = -1
@@ -117,6 +125,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         ui = ResponsiveUi(this, ResponsiveUi.DEFAULT_SCALE)
         database = KaraokeDatabase(this)
+        recommendationProvider = NewPipeKaraokeSearchProvider(applicationContext)
         updateChecker = UpdateChecker(this)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
             window.statusBarColor = backgroundColor
@@ -845,34 +854,39 @@ class MainActivity : Activity() {
                 setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
             })
         }
-        recommendationProvider.search("lagu karaoke populer Indonesia") { result ->
+        recommendationProvider.searchRecommendations("lagu karaoke populer Indonesia") { result, isFinal ->
             runOnUiThread {
                 if (activityDestroyed || isFinishing) return@runOnUiThread
-                recommendationsLoading = false
+                recommendationsLoading = !isFinal
                 result.onSuccess { items ->
-                    recommendationItems = items
-                    recommendationsLoaded = true
+                    if (items.isNotEmpty()) {
+                        recommendationItems = items
+                        recommendationsLoaded = true
+                    } else if (isFinal) {
+                        recommendationsLoaded = false
+                    }
                 }.onFailure {
-                    recommendationsLoaded = false
+                    if (isFinal && recommendationItems.isEmpty()) recommendationsLoaded = false
                 }
                 recommendationContainer?.let { container ->
-                    container.removeAllViews()
                     result.onSuccess {
-                        if (recommendationItems.isEmpty()) {
+                        if (recommendationItems.isNotEmpty()) {
+                            renderRecommendations(container)
+                        } else if (isFinal) {
                             showRecommendationMessage(
                                 container,
                                 "Belum ada rekomendasi yang dapat ditampilkan. Periksa koneksi internet lalu coba lagi."
                             )
-                        } else {
-                            renderRecommendations(container)
                         }
                     }.onFailure { error ->
-                        val detail = error.message?.takeIf { it.isNotBlank() }
-                        showRecommendationMessage(
-                            container,
-                            if (detail == null) "Gagal memuat rekomendasi. Periksa koneksi internet lalu coba lagi."
-                            else "Gagal memuat rekomendasi: $detail"
-                        )
+                        if (isFinal && recommendationItems.isEmpty()) {
+                            val detail = error.message?.takeIf { it.isNotBlank() }
+                            showRecommendationMessage(
+                                container,
+                                if (detail == null) "Gagal memuat rekomendasi. Periksa koneksi internet lalu coba lagi."
+                                else "Gagal memuat rekomendasi: $detail"
+                            )
+                        }
                     }
                     applyDeveloperTextSelection(container, isCopyTextEnabled())
                     recommendationScroll?.post { restoreRecommendationPosition() }
@@ -995,27 +1009,53 @@ class MainActivity : Activity() {
     private fun loadThumbnail(url: String?, imageView: ImageView) {
         if (url.isNullOrBlank()) return
         imageView.tag = url
+        thumbnailMemoryCache.get(url)?.let { cached ->
+            imageView.setImageBitmap(cached)
+            return
+        }
         thumbnailExecutor.execute {
+            val cacheDirectory = File(cacheDir, "recommendation_thumbnails")
+            val cacheFile = File(cacheDirectory, Integer.toHexString(url.hashCode()) + ".img")
             val bitmap = runCatching {
+                if (cacheFile.exists() && cacheFile.length() > 0L) {
+                    BitmapFactory.decodeFile(cacheFile.absolutePath)
+                } else null
+            }.getOrNull() ?: runCatching {
+                cacheDirectory.mkdirs()
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 15000
+                    connectTimeout = 5000
+                    readTimeout = 8000
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "Mozilla/5.0 iOKoro-KoroTV")
                 }
                 try {
-                    connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                    connection.inputStream.use { input ->
+                        FileOutputStream(cacheFile).use { output -> input.copyTo(output) }
+                    }
                 } finally {
                     connection.disconnect()
                 }
+                BitmapFactory.decodeFile(cacheFile.absolutePath)
             }.getOrNull()
             if (bitmap != null) {
+                thumbnailMemoryCache.put(url, bitmap)
+                runCatching {
+                    val files = cacheDirectory.listFiles()?.sortedBy { it.lastModified() }.orEmpty()
+                    var totalBytes = files.sumOf { it.length() }
+                    for (file in files) {
+                        if (totalBytes <= MAX_THUMBNAIL_CACHE_BYTES) break
+                        val length = file.length()
+                        if (file.delete()) totalBytes -= length
+                    }
+                }
                 mainHandler.post {
                     if (!activityDestroyed && imageView.tag == url) {
                         imageView.setImageBitmap(bitmap)
                         KoroMotion.reveal(imageView)
                     }
                 }
+            } else {
+                runCatching { cacheFile.delete() }
             }
         }
     }
@@ -1854,8 +1894,9 @@ class MainActivity : Activity() {
         searchGeneration++
         playbackRequestGeneration++
         karaokeProvider.shutdown()
-        recommendationProvider.shutdown()
+        if (::recommendationProvider.isInitialized) recommendationProvider.shutdown()
         thumbnailExecutor.shutdownNow()
+        thumbnailMemoryCache.evictAll()
         if (::playerPanel.isInitialized) playerPanel.release()
         database.close()
         if (::updateChecker.isInitialized) updateChecker.shutdown()
