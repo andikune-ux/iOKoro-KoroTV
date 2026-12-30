@@ -795,9 +795,12 @@ class MainActivity : Activity() {
             setPadding(ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 14), ui.dp(if (ui.isCompactPhone) 7 else 16), ui.dp(if (ui.isCompactPhone) 7 else 14))
             setBackgroundDrawable(rounded(KoroTheme.surface, 18))
         }
-        panel.addView(label("Cari lagu", if (ui.isCompactPhone) 13 else 17, KoroTheme.textPrimary, true))
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val input = EditText(this).apply {
-            hint = "Ketik judul lagu atau penyanyi"
+            hint = "Cari karaoke"
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setHintTextColor(KoroTheme.textSecondary)
@@ -810,8 +813,63 @@ class MainActivity : Activity() {
             setBackgroundDrawable(rounded(KoroTheme.background, 14))
         }
         activeSearchInput = input
+        val searchIcon = TextView(this).apply {
+            text = "⌕"
+            textSize = ui.sp(27f)
+            gravity = Gravity.CENTER
+            setTextColor(KoroTheme.textPrimary)
+            contentDescription = "Buka pencarian karaoke"
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            setBackgroundDrawable(focusBackground(KoroTheme.background, 14))
+            visibility = View.GONE
+        }
+        val inputParams = LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 38 else 54), 1f)
+        searchRow.addView(input, inputParams)
+        searchRow.addView(searchIcon, LinearLayout.LayoutParams(ui.dp(48), ui.dp(if (ui.isCompactPhone) 38 else 54)))
+        panel.addView(searchRow, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        lateinit var searchButton: Button
+        fun setSearchExpanded(expanded: Boolean, focusInput: Boolean = false) {
+            if (expanded) {
+                searchIcon.visibility = View.GONE
+                input.visibility = View.VISIBLE
+                input.alpha = 1f
+                if (focusInput) {
+                    input.requestFocus()
+                    input.post {
+                        (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                            ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+                    }
+                }
+            } else {
+                (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                    ?.hideSoftInputFromWindow(input.windowToken, 0)
+                input.clearFocus()
+                input.visibility = View.GONE
+                searchIcon.visibility = View.VISIBLE
+            }
+        }
+        fun collapseIfFocusMovedAway() {
+            panel.post {
+                val focused = currentFocus
+                if (focused !== input && focused !== searchIcon && focused !== searchButton) {
+                    setSearchExpanded(false)
+                }
+            }
+        }
+        searchIcon.setOnClickListener {
+            setSearchExpanded(true, focusInput = true)
+            if (::playerPanel.isInitialized) playerPanel.registerUserActivity()
+        }
+        searchIcon.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && ::playerPanel.isInitialized) playerPanel.registerUserActivity()
+        }
         input.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus && ::playerPanel.isInitialized) playerPanel.registerUserActivity()
+            else if (!hasFocus) collapseIfFocusMovedAway()
         }
         input.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -820,8 +878,6 @@ class MainActivity : Activity() {
             }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
-        panel.addView(input, ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(if (ui.isCompactPhone) 38 else 54))
-        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val performSearch: () -> Unit = {
             val query = input.text?.toString().orEmpty().trim()
             if (query.isNotEmpty()) {
@@ -844,6 +900,7 @@ class MainActivity : Activity() {
                             results.addView(label(error.message ?: "Pencarian gagal.", 14, 0xFFFF9B9B.toInt(), false))
                         }
                         applyDeveloperTextSelection(results, isCopyTextEnabled())
+                        setSearchExpanded(false)
                     }
                 }
             }
@@ -855,9 +912,20 @@ class MainActivity : Activity() {
                 true
             } else false
         }
-        panel.addView(actionButton(if (ui.isCompactPhone) "⌕ CARI" else "⌕  CARI KARAOKE") { performSearch() },
-            ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(48))
+        searchButton = actionButton(if (ui.isCompactPhone) "⌕ CARI" else "⌕  CARI KARAOKE") {
+            performSearch()
+            setSearchExpanded(false)
+        }
+        searchButton.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && ::playerPanel.isInitialized) playerPanel.registerUserActivity()
+            else if (!hasFocus) collapseIfFocusMovedAway()
+        }
+        panel.addView(searchButton, ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(48))
         panel.addView(results, ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        searchIcon.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && ::playerPanel.isInitialized) playerPanel.registerUserActivity()
+            else if (!hasFocus) collapseIfFocusMovedAway()
+        }
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         params.bottomMargin = ui.gap(14)
         content.addView(panel, params)
