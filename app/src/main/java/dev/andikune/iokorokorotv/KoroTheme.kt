@@ -46,14 +46,19 @@ object KoroMotion {
         }
     }
 
+    fun animateFocus(view: View, hasFocus: Boolean, focusedScale: Float = 1.035f, durationMs: Long = 155L) {
+        view.animate()
+            .scaleX(if (hasFocus) focusedScale else 1f)
+            .scaleY(if (hasFocus) focusedScale else 1f)
+            .alpha(if (hasFocus) 1f else 0.96f)
+            .setDuration(if (hasFocus) durationMs else durationMs + 35L)
+            .setInterpolator(easing)
+            .start()
+    }
+
     fun bindFocus(view: View, focusedScale: Float = 1.035f, durationMs: Long = 155L) {
         view.setOnFocusChangeListener { target, hasFocus ->
-            target.animate()
-                .scaleX(if (hasFocus) focusedScale else 1f)
-                .scaleY(if (hasFocus) focusedScale else 1f)
-                .setDuration(if (hasFocus) durationMs else durationMs + 35L)
-                .setInterpolator(easing)
-                .start()
+            animateFocus(target, hasFocus, focusedScale, durationMs)
         }
     }
 
