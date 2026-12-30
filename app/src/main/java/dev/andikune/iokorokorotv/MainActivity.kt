@@ -99,6 +99,7 @@ class MainActivity : Activity() {
     private var searchGeneration = 0
     private var playbackRequestGeneration = 0
     private var activeSearchInput: EditText? = null
+    private var voiceSearchPending = false
     private var focusActivityListener: android.view.ViewTreeObserver.OnGlobalFocusChangeListener? = null
     @Volatile private var activityDestroyed = false
     private var downloadReceiverRegistered = false
@@ -979,6 +980,7 @@ class MainActivity : Activity() {
         }
         fun collapseIfFocusMovedAway() {
             panel.post {
+                if (voiceSearchPending) return@post
                 val focused = currentFocus
                 if (focused !== input && focused !== searchIcon && focused !== micIcon && focused !== searchButton) {
                     setSearchExpanded(false)
@@ -999,10 +1001,13 @@ class MainActivity : Activity() {
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
             try {
+                voiceSearchPending = true
                 startActivityForResult(voiceIntent, REQUEST_VOICE_SEARCH)
             } catch (_: android.content.ActivityNotFoundException) {
+                voiceSearchPending = false
                 toast("Pencarian suara tidak tersedia di perangkat ini.")
             } catch (_: SecurityException) {
+                voiceSearchPending = false
                 toast("Aplikasi pengenalan suara tidak memiliki izin mikrofon.")
             }
         }
@@ -2102,7 +2107,9 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API; retained for minSdk 14 compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_VOICE_SEARCH || resultCode != RESULT_OK) return
+        if (requestCode != REQUEST_VOICE_SEARCH) return
+        voiceSearchPending = false
+        if (resultCode != RESULT_OK) return
         val spokenText = data
             ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             ?.firstOrNull()
