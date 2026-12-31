@@ -503,11 +503,11 @@ class MainActivity : Activity() {
         val videoId = directId ?: when {
             host == "youtu.be" -> uri?.lastPathSegment
             host == "youtube.com" || host.endsWith(".youtube.com") ||
-                host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") -> {
-                uri?.getQueryParameter("v")
-                    ?: uri?.pathSegments?.firstOrNull { it == "shorts" || it == "embed" || it == "live" }
+                host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") -> uri?.let { parsed ->
+                parsed.getQueryParameter("v")
+                    ?: parsed.pathSegments.firstOrNull { it == "shorts" || it == "embed" || it == "live" }
                         ?.let { marker ->
-                            val segments = uri.pathSegments
+                            val segments = parsed.pathSegments
                             segments.getOrNull(segments.indexOf(marker) + 1)
                         }
             }
