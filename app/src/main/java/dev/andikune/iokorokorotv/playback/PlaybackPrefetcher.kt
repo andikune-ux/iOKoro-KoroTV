@@ -26,6 +26,7 @@ internal class PlaybackPrefetcher(
     private val pending = ArrayDeque<ResolvedKaraokeStream>()
     private var preloader: ExoPlayer? = null
     private var generation = 0
+    private var retryAttempts = 0
 
     private val upstream = DefaultDataSource.Factory(
         appContext,
@@ -47,6 +48,7 @@ internal class PlaybackPrefetcher(
         generation++
         handler.removeCallbacksAndMessages(null)
         pending.clear()
+        retryAttempts = 0
         releasePreloader()
     }
 
@@ -62,6 +64,7 @@ internal class PlaybackPrefetcher(
             scheduleRetry(RETRY_DELAY_MS)
             return
         }
+        retryAttempts = 0
         val stream = pending.removeFirst()
         val taskGeneration = generation
         val loadControl = DefaultLoadControl.Builder()
@@ -101,6 +104,8 @@ internal class PlaybackPrefetcher(
     }
 
     private fun scheduleRetry(delayMs: Long) {
+        if (retryAttempts >= MAX_RETRY_ATTEMPTS) return
+        retryAttempts++
         val taskGeneration = generation
         handler.postDelayed({
             if (taskGeneration == generation) startNext()
@@ -118,6 +123,7 @@ internal class PlaybackPrefetcher(
         private const val MAX_PREFETCH_ITEMS = 2
         private const val RETRY_DELAY_MS = 2_000L
         private const val NETWORK_RETRY_DELAY_MS = 5_000L
+        private const val MAX_RETRY_ATTEMPTS = 6
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
     }
