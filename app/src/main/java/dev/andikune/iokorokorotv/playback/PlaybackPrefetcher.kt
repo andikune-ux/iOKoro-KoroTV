@@ -1,7 +1,6 @@
 package dev.andikune.iokorokorotv.playback
 
 import android.content.Context
-import android.net.ConnectivityManager
 import android.os.Handler
 import android.os.Looper
 import com.google.android.exoplayer2.ExoPlayer
@@ -27,7 +26,6 @@ internal class PlaybackPrefetcher(
     private val pending = ArrayDeque<ResolvedKaraokeStream>()
     private var preloader: ExoPlayer? = null
     private var generation = 0
-    private var waitingForPlayback = false
 
     private val upstream = DefaultDataSource.Factory(
         appContext,
@@ -47,7 +45,6 @@ internal class PlaybackPrefetcher(
 
     fun cancel() {
         generation++
-        waitingForPlayback = false
         handler.removeCallbacksAndMessages(null)
         pending.clear()
         releasePreloader()
@@ -58,17 +55,13 @@ internal class PlaybackPrefetcher(
     private fun startNext() {
         if (preloader != null || pending.isEmpty()) return
         if (!canUseNetwork()) {
-            scheduleRetry()
+            scheduleRetry(NETWORK_RETRY_DELAY_MS)
             return
         }
         if (!foregroundHasBuffer()) {
-            if (!waitingForPlayback) {
-                waitingForPlayback = true
-                scheduleRetry()
-            }
+            scheduleRetry(RETRY_DELAY_MS)
             return
         }
-        waitingForPlayback = false
         val stream = pending.removeFirst()
         val taskGeneration = generation
         val loadControl = DefaultLoadControl.Builder()
@@ -107,11 +100,11 @@ internal class PlaybackPrefetcher(
         }
     }
 
-    private fun scheduleRetry() {
+    private fun scheduleRetry(delayMs: Long) {
         val taskGeneration = generation
         handler.postDelayed({
             if (taskGeneration == generation) startNext()
-        }, RETRY_DELAY_MS)
+        }, delayMs)
     }
 
     private fun releasePreloader() {
@@ -121,15 +114,10 @@ internal class PlaybackPrefetcher(
         try { old?.release() } catch (_: Exception) { }
     }
 
-    private fun hasConnectedNetwork(): Boolean {
-        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return false
-        return try { manager.activeNetworkInfo?.isConnected == true } catch (_: SecurityException) { false }
-    }
-
     companion object {
         private const val MAX_PREFETCH_ITEMS = 2
         private const val RETRY_DELAY_MS = 2_000L
+        private const val NETWORK_RETRY_DELAY_MS = 5_000L
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
     }
