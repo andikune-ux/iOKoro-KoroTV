@@ -2,6 +2,8 @@ package dev.andikune.iokorokorotv
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
@@ -337,14 +339,14 @@ class PersistentPlayerPanel(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            addView(TextView(context).apply {
-                text = "▶"
-                textSize = ui.sp(if (ui.isCompactPhone) 12f else 16f)
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                includeFontPadding = false
+            addView(ImageView(context).apply {
+                // Gunakan ikon launcher asli. Latar putih/abu-abu di luar logo
+                // dibuat transparan melalui flood-fill dari tepi bitmap, sehingga
+                // detail putih di dalam logo tetap utuh.
+                setImageBitmap(createTransparentLauncherWatermark(context))
+                scaleType = ImageView.ScaleType.FIT_CENTER
                 isFocusable = false
-                contentDescription = null
+                contentDescription = "Ikon iOKoro-KoroTV"
             }, LayoutParams(watermarkIconSize, watermarkIconSize).apply {
                 rightMargin = ui.dp(4)
             })
@@ -706,4 +708,75 @@ class PersistentPlayerPanel(
         val seconds = milliseconds.coerceAtLeast(0L) / 1000L
         return String.format(java.util.Locale.US, "%02d:%02d", seconds / 60L, seconds % 60L)
     }
+}
+
+
+/**
+ * Mengambil ikon launcher asli dan menghapus hanya latar terang yang tersambung
+ * ke tepi gambar. Area terang di dalam logo tidak tersentuh.
+ */
+private fun createTransparentLauncherWatermark(context: Context): Bitmap? {
+    val source = BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher) ?: return null
+    val width = source.width
+    val height = source.height
+    if (width <= 0 || height <= 0) return source
+
+    val pixels = IntArray(width * height)
+    source.getPixels(pixels, 0, width, 0, 0, width, height)
+    val visited = BooleanArray(pixels.size)
+    val queue = IntArray(pixels.size)
+    var head = 0
+    var tail = 0
+
+    fun isOuterBackground(index: Int): Boolean {
+        val color = pixels[index]
+        val red = Color.red(color)
+        val green = Color.green(color)
+        val blue = Color.blue(color)
+        val brightest = maxOf(red, green, blue)
+        val darkest = minOf(red, green, blue)
+        val luminance = (red * 299 + green * 587 + blue * 114) / 1000
+        return brightest - darkest <= 52 && luminance >= 150
+    }
+
+    fun enqueue(index: Int) {
+        if (!visited[index] && isOuterBackground(index)) {
+            visited[index] = true
+            queue[tail++] = index
+        }
+    }
+
+    for (x in 0 until width) {
+        enqueue(x)
+        enqueue((height - 1) * width + x)
+    }
+    for (y in 1 until height - 1) {
+        enqueue(y * width)
+        enqueue(y * width + width - 1)
+    }
+
+    while (head < tail) {
+        val index = queue[head++]
+        val x = index % width
+        val y = index / width
+        if (x > 0) enqueue(index - 1)
+        if (x + 1 < width) enqueue(index + 1)
+        if (y > 0) enqueue(index - width)
+        if (y + 1 < height) enqueue(index + width)
+    }
+
+    for (index in pixels.indices) {
+        if (!visited[index]) continue
+        val color = pixels[index]
+        val luminance = (Color.red(color) * 299 +
+            Color.green(color) * 587 + Color.blue(color) * 114) / 1000
+        // Putih murni menjadi transparan; bayangan abu-abu di tepi dipudarkan.
+        val alpha = ((238 - luminance) * 1.15f).toInt().coerceIn(0, 115)
+        pixels[index] = (alpha shl 24) or (color and 0x00FFFFFF)
+    }
+
+    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    output.setPixels(pixels, 0, width, 0, 0, width, height)
+    source.recycle()
+    return output
 }
