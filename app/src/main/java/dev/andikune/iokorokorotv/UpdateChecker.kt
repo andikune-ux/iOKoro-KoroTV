@@ -22,12 +22,15 @@ class UpdateChecker(private val activity: Activity) {
     @Volatile private var appVisible = false
     private var pendingNotificationRelease: ReleaseInfo? = null
 
-    fun onAppForeground() {
+    fun onAppForeground(onInitialCheckComplete: (() -> Unit)? = null) {
         // Setiap transisi kembali ke foreground wajib memeriksa GitHub,
         // tanpa dibatasi interval enam jam.
-        if (appVisible) return
+        if (appVisible) {
+            onInitialCheckComplete?.invoke()
+            return
+        }
         appVisible = true
-        check(force = true)
+        check(force = true, onComplete = onInitialCheckComplete)
     }
 
     fun onAppBackground() {
@@ -39,10 +42,17 @@ class UpdateChecker(private val activity: Activity) {
         if (appVisible && !activity.isFinishing) check()
     }
 
-    fun check(showUpToDate: Boolean = false, force: Boolean = false) {
+    fun check(
+        showUpToDate: Boolean = false,
+        force: Boolean = false,
+        onComplete: (() -> Unit)? = null
+    ) {
         val prefs = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (isChecking || (!force && now - prefs.getLong(KEY_LAST_CHECK, 0L) < CHECK_INTERVAL_MS)) return
+        if (isChecking || (!force && now - prefs.getLong(KEY_LAST_CHECK, 0L) < CHECK_INTERVAL_MS)) {
+            onComplete?.invoke()
+            return
+        }
         isChecking = true
         executor.execute {
             val result = runCatching { fetchLatestRelease() }
@@ -59,9 +69,12 @@ class UpdateChecker(private val activity: Activity) {
                     if (compareVersions(release.version, current) > 0) {
                         val skippedVersion = prefs.getString(KEY_SKIPPED_VERSION, null)
                         if (release.isForceUpdate || skippedVersion != release.version) {
-                            showUpdateDialog(release, findDownloadedApk(release.version))
+                            showUpdateDialog(release, findDownloadedApk(release.version), onComplete)
+                        } else {
+                            onComplete?.invoke()
                         }
                     } else {
+                        onComplete?.invoke()
                         if (skippedVersionIsInstalled(prefs.getString(KEY_SKIPPED_VERSION, null), current)) {
                             prefs.edit().remove(KEY_SKIPPED_VERSION).apply()
                         }
@@ -74,6 +87,7 @@ class UpdateChecker(private val activity: Activity) {
                         mainHandler.removeCallbacks(retryCheckRunnable)
                         mainHandler.postDelayed(retryCheckRunnable, RETRY_INTERVAL_MS)
                     }
+                    onComplete?.invoke()
                 }
             }
         }
@@ -155,7 +169,11 @@ class UpdateChecker(private val activity: Activity) {
         }
     }
 
-    private fun showUpdateDialog(release: ReleaseInfo, downloadedApk: File? = null) {
+    private fun showUpdateDialog(
+        release: ReleaseInfo,
+        downloadedApk: File? = null,
+        onDismiss: (() -> Unit)? = null
+    ) {
         val builder = android.app.AlertDialog.Builder(activity)
             .setTitle(
                 when {
@@ -180,6 +198,7 @@ class UpdateChecker(private val activity: Activity) {
             }
         }
         builder.create().apply {
+            if (onDismiss != null) setOnDismissListener { onDismiss.invoke() }
             setCancelable(!release.isForceUpdate)
             setCanceledOnTouchOutside(!release.isForceUpdate)
             show()
