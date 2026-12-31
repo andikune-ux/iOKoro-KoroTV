@@ -177,6 +177,26 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
         val state = prefs.getString(UpdateDownloadService.KEY_STATE, UpdateDownloadService.STATE_IDLE) ?: UpdateDownloadService.STATE_IDLE
         if (state == UpdateDownloadService.STATE_IDLE) return
+
+        // Jangan pulihkan progres lama yang proses unduhannya sudah berhenti.
+        val updatedAt = prefs.getLong(UpdateDownloadService.KEY_UPDATED, 0L)
+        if (state == UpdateDownloadService.STATE_DOWNLOADING &&
+            (updatedAt <= 0L || System.currentTimeMillis() - updatedAt > 60_000L)
+        ) {
+            clearRestoredDownloadState(prefs)
+            return
+        }
+
+        // Status selesai hanya valid jika APK memang lebih baru dari aplikasi terpasang.
+        if (state == UpdateDownloadService.STATE_COMPLETED) {
+            val name = prefs.getString(UpdateDownloadService.KEY_NAME, "").orEmpty()
+            val apk = File(updateChecker.downloadDirectory(), name)
+            if (!updateChecker.isNewerApk(apk)) {
+                clearRestoredDownloadState(prefs)
+                return
+            }
+        }
+
         renderDownloadProgress(
             state,
             prefs.getLong(UpdateDownloadService.KEY_DOWNLOADED, 0L),
@@ -187,6 +207,22 @@ class MainActivity : Activity() {
             prefs.getString(UpdateDownloadService.KEY_MESSAGE, "Unduhan") ?: "Unduhan",
             showTerminalPopup
         )
+    }
+
+    private fun clearRestoredDownloadState(prefs: android.content.SharedPreferences) {
+        prefs.edit()
+            .putString(UpdateDownloadService.KEY_STATE, UpdateDownloadService.STATE_IDLE)
+            .putLong(UpdateDownloadService.KEY_DOWNLOADED, 0L)
+            .putLong(UpdateDownloadService.KEY_TOTAL, 0L)
+            .putInt(UpdateDownloadService.KEY_PERCENT, 0)
+            .putFloat(UpdateDownloadService.KEY_SPEED, 0f)
+            .putLong(UpdateDownloadService.KEY_ETA, -1L)
+            .putString(UpdateDownloadService.KEY_MESSAGE, "Belum ada unduhan aktif")
+            .putLong(UpdateDownloadService.KEY_UPDATED, System.currentTimeMillis())
+            .remove(UpdateDownloadService.KEY_VERSION)
+            .remove(UpdateDownloadService.KEY_NAME)
+            .apply()
+        downloadCurrentState = UpdateDownloadService.STATE_IDLE
     }
 
     private fun renderDownloadProgress(
@@ -201,6 +237,15 @@ class MainActivity : Activity() {
     ) {
         if (activityDestroyed || isFinishing) return
         val previousState = downloadCurrentState
+        if (state == UpdateDownloadService.STATE_COMPLETED) {
+            val prefs = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
+            val name = prefs.getString(UpdateDownloadService.KEY_NAME, "").orEmpty()
+            if (!updateChecker.isNewerApk(File(updateChecker.downloadDirectory(), name))) {
+                clearRestoredDownloadState(prefs)
+                downloadDialog?.dismiss()
+                return
+            }
+        }
         downloadCurrentState = state
         if (state == UpdateDownloadService.STATE_DOWNLOADING &&
             previousState != UpdateDownloadService.STATE_DOWNLOADING &&
@@ -452,7 +497,11 @@ class MainActivity : Activity() {
             downloadCurrentState == UpdateDownloadService.STATE_PAUSED
         downloadPauseButton?.visibility = if (activeDownload) View.VISIBLE else View.GONE
         downloadCancelButton?.visibility = if (activeDownload) View.VISIBLE else View.GONE
-        downloadInstallButton?.visibility = if (downloadCurrentState == UpdateDownloadService.STATE_COMPLETED) View.VISIBLE else View.GONE
+        val completedName = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
+            .getString(UpdateDownloadService.KEY_NAME, "").orEmpty()
+        val installReady = downloadCurrentState == UpdateDownloadService.STATE_COMPLETED &&
+            updateChecker.isNewerApk(File(updateChecker.downloadDirectory(), completedName))
+        downloadInstallButton?.visibility = if (installReady) View.VISIBLE else View.GONE
         dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(
