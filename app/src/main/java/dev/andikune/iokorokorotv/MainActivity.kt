@@ -1992,10 +1992,11 @@ class MainActivity : Activity() {
         item: KaraokeSearchResult,
         stream: dev.andikune.iokorokorotv.youtube.ResolvedKaraokeStream,
         requestId: Int,
-        retryAttempt: Int
+        retryAttempt: Int,
+        resumePositionMs: Long = 0L
     ) {
         val retryHandler: ((String) -> Unit)? = if (retryAttempt == 0) {
-            { playbackError ->
+            { playbackError, resumePosition ->
                 if (!activityDestroyed && !isFinishing && requestId == playbackRequestGeneration) {
                     playerPanel.showLoading(
                         item.title,
@@ -2007,7 +2008,7 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             if (activityDestroyed || isFinishing || requestId != playbackRequestGeneration) return@runOnUiThread
                             refreshed.onSuccess { freshStream ->
-                                playResolvedStream(item, freshStream, requestId, 1)
+                                playResolvedStream(item, freshStream, requestId, 1, resumePosition)
                             }.onFailure { error ->
                                 playerPanel.showError(
                                     "Stream gagal diperbarui: ${error.message ?: playbackError}"
@@ -2019,7 +2020,7 @@ class MainActivity : Activity() {
             }
         } else null
 
-        playerPanel.play(stream.streamUrl, stream.title, stream.channelName, retryHandler, stream.audioStreamUrl, stream.videoMimeType, stream.audioMimeType, stream.videoDashManifest, stream.audioDashManifest)
+        playerPanel.play(stream.streamUrl, stream.title, stream.channelName, retryHandler, stream.audioStreamUrl, stream.videoMimeType, stream.audioMimeType, stream.videoDashManifest, stream.audioDashManifest, resumePositionMs)
     }
 
     private fun playQueueItem(items: List<QueueItem>, index: Int) {
