@@ -324,16 +324,23 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
     fun searchRecommendations(
         query: String,
         callback: (Result<List<KaraokeSearchResult>>, Boolean) -> Unit
+    ) = searchRecommendations(listOf(query), callback)
+
+    fun searchRecommendations(
+        queries: List<String>,
+        callback: (Result<List<KaraokeSearchResult>>, Boolean) -> Unit
     ) {
         cancelRecommendationSearch()
         val generation = recommendationGeneration.incrementAndGet()
-        val terms = KaraokeQuery.build(query)
+        val terms = queries.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            .take(MAX_RECOMMENDATION_QUERIES)
         if (terms.isEmpty()) {
             callback(Result.success(emptyList()), true)
             return
         }
 
-        val cached = readRecommendationCache()
+        val cacheKey = terms.joinToString("|").lowercase(Locale.ROOT)
+        val cached = readRecommendationCache(cacheKey)
         val found = LinkedHashMap<String, KaraokeSearchResult>()
         cached.forEach { found[it.videoId] = it }
         if (cached.isNotEmpty()) callback(Result.success(cached), false)
@@ -356,7 +363,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                     // overtaken by a slower partial callback from another worker.
                     if (isFinal) {
                         if (snapshot.isNotEmpty()) {
-                            writeRecommendationCache(snapshot)
+                            writeRecommendationCache(snapshot, cacheKey)
                             callback(Result.success(snapshot), true)
                         } else {
                             callback(Result.failure(
@@ -398,9 +405,10 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
             .toList()
     }
 
-    private fun readRecommendationCache(): List<KaraokeSearchResult> {
+    private fun readRecommendationCache(queryKey: String): List<KaraokeSearchResult> {
         val prefs = appContext?.getSharedPreferences(RECOMMENDATION_PREFS, Context.MODE_PRIVATE)
             ?: return emptyList()
+        if (prefs.getString(KEY_RECOMMENDATION_QUERY, null) != queryKey) return emptyList()
         val savedAt = prefs.getLong(KEY_RECOMMENDATION_SAVED_AT, 0L)
         if (System.currentTimeMillis() - savedAt > RECOMMENDATION_CACHE_TTL_MS) return emptyList()
         val raw = prefs.getString(KEY_RECOMMENDATION_ITEMS, null) ?: return emptyList()
@@ -425,7 +433,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         }.getOrDefault(emptyList())
     }
 
-    private fun writeRecommendationCache(items: List<KaraokeSearchResult>) {
+    private fun writeRecommendationCache(items: List<KaraokeSearchResult>, queryKey: String) {
         val prefs = appContext?.getSharedPreferences(RECOMMENDATION_PREFS, Context.MODE_PRIVATE)
             ?: return
         val array = JSONArray()
@@ -441,6 +449,7 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         }
         prefs.edit()
             .putString(KEY_RECOMMENDATION_ITEMS, array.toString())
+            .putString(KEY_RECOMMENDATION_QUERY, queryKey)
             .putLong(KEY_RECOMMENDATION_SAVED_AT, System.currentTimeMillis())
             .apply()
     }
@@ -636,6 +645,8 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         private const val RECOMMENDATION_PREFS = "iokoro_recommendation_cache"
         private const val KEY_RECOMMENDATION_ITEMS = "items"
         private const val KEY_RECOMMENDATION_SAVED_AT = "saved_at"
+        private const val KEY_RECOMMENDATION_QUERY = "query_key"
+        private const val MAX_RECOMMENDATION_QUERIES = 5
         private const val RECOMMENDATION_CACHE_TTL_MS = 7L * 24L * 60L * 60L * 1000L
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
