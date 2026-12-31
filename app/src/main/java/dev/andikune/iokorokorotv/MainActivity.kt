@@ -240,6 +240,15 @@ class MainActivity : Activity() {
         downloadPauseButton?.visibility = if (active) View.VISIBLE else View.GONE
         downloadCancelButton?.visibility = if (active) View.VISIBLE else View.GONE
         downloadInstallButton?.visibility = if (state == UpdateDownloadService.STATE_COMPLETED) View.VISIBLE else View.GONE
+
+        // Perbarui daftar APK ketika unduhan baru benar-benar selesai disimpan.
+        if (state == UpdateDownloadService.STATE_COMPLETED &&
+            previousState != UpdateDownloadService.STATE_COMPLETED &&
+            activeSection == 3
+        ) {
+            showSettings()
+        }
+
         downloadDialog?.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(ui.dp(560)),
             ViewGroup.LayoutParams.WRAP_CONTENT
