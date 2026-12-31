@@ -133,11 +133,19 @@ class UpdateChecker(private val activity: Activity) {
             if (!url.startsWith(TRUSTED_DOWNLOAD_PREFIX)) {
                 throw IllegalStateException("URL APK bukan dari repositori resmi.")
             }
+            val rawNotes = latest.optString("body", "Pembaruan tersedia.").trim()
+            val forceUpdate = rawNotes.lines().any {
+                it.trim().equals("FORCE_UPDATE=TRUE", ignoreCase = true)
+            }
+            val cleanNotes = rawNotes.lines()
+                .filterNot { it.trim().equals("FORCE_UPDATE=TRUE", ignoreCase = true) }
+                .joinToString("\n").trim().ifEmpty { "Tidak ada rincian pembaruan." }
             return ReleaseInfo(
                 version,
                 latest.optString("name", "iOKoro-KoroTV $tag"),
-                latest.optString("body", "Pembaruan tersedia."),
-                url
+                cleanNotes,
+                url,
+                forceUpdate
             )
         } finally {
             connection.disconnect()
@@ -146,21 +154,33 @@ class UpdateChecker(private val activity: Activity) {
 
     private fun showUpdateDialog(release: ReleaseInfo, downloadedApk: File? = null) {
         val builder = android.app.AlertDialog.Builder(activity)
-            .setTitle(if (downloadedApk != null) "Pembaruan siap dipasang" else "Pembaruan tersedia")
+            .setTitle(
+                when {
+                    release.isForceUpdate -> "Pembaruan wajib"
+                    downloadedApk != null -> "Pembaruan siap dipasang"
+                    else -> "Pembaruan tersedia"
+                }
+            )
             .setMessage(
                 "Versi terbaru: ${release.version}\n\n${release.notes.take(1800)}\n\n" +
-                    if (downloadedApk != null) "APK versi ini sudah selesai diunduh. Lanjutkan pemasangan?" 
+                    if (downloadedApk != null) "APK versi ini sudah selesai diunduh. Lanjutkan pemasangan?"
                     else "Unduh APK dari GitHub Releases?"
             )
-            .setNegativeButton("Nanti", null)
             .setPositiveButton(if (downloadedApk != null) "Instal" else "Unduh APK") { _, _ ->
                 if (downloadedApk != null) install(downloadedApk) else startDownload(release)
             }
-            .setNeutralButton("Lewati versi ini") { _, _ ->
+        if (!release.isForceUpdate) {
+            builder.setNegativeButton("Nanti", null)
+            builder.setNeutralButton("Lewati versi ini") { _, _ ->
                 activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
                     .edit().putString(KEY_SKIPPED_VERSION, release.version).apply()
             }
-        builder.show()
+        }
+        builder.create().apply {
+            setCancelable(!release.isForceUpdate)
+            setCanceledOnTouchOutside(!release.isForceUpdate)
+            show()
+        }
     }
 
     private fun startDownload(release: ReleaseInfo) {
@@ -289,7 +309,13 @@ class UpdateChecker(private val activity: Activity) {
         mainHandler.removeCallbacks(retryCheckRunnable)
         executor.shutdownNow()
     }
-    private data class ReleaseInfo(val version: String, val name: String, val notes: String, val downloadUrl: String)
+    private data class ReleaseInfo(
+        val version: String,
+        val name: String,
+        val notes: String,
+        val downloadUrl: String,
+        val isForceUpdate: Boolean
+    )
 
     companion object {
         const val REQUEST_STORAGE = 7401
