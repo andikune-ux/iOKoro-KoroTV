@@ -59,6 +59,7 @@ android {
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.22")
     implementation("androidx.core:core:1.9.0")
+    implementation("androidx.vectordrawable:vectordrawable:1.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("androidx.multidex:multidex:2.0.1")
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
