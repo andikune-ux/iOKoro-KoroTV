@@ -496,20 +496,23 @@ class MainActivity : Activity() {
     }
 
     private fun youtubeThumbnailUrl(videoUrl: String): String? {
-        val uri = runCatching { android.net.Uri.parse(videoUrl) }.getOrNull() ?: return null
-        val host = uri.host?.lowercase().orEmpty()
-        val videoId = when {
-            host == "youtu.be" -> uri.lastPathSegment
-            host.endsWith("youtube.com") -> {
-                uri.getQueryParameter("v")
-                    ?: uri.pathSegments.firstOrNull { it == "shorts" || it == "embed" || it == "live" }
+        val value = videoUrl.trim()
+        val directId = value.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,20}")) }
+        val uri = runCatching { android.net.Uri.parse(value) }.getOrNull()
+        val host = uri?.host?.lowercase().orEmpty()
+        val videoId = directId ?: when {
+            host == "youtu.be" -> uri?.lastPathSegment
+            host == "youtube.com" || host.endsWith(".youtube.com") ||
+                host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") -> {
+                uri?.getQueryParameter("v")
+                    ?: uri?.pathSegments?.firstOrNull { it == "shorts" || it == "embed" || it == "live" }
                         ?.let { marker ->
                             val segments = uri.pathSegments
                             segments.getOrNull(segments.indexOf(marker) + 1)
                         }
             }
             else -> null
-        }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,}")) } ?: return null
+        }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,20}")) } ?: return null
         return "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
     }
 
@@ -535,7 +538,10 @@ class MainActivity : Activity() {
         } else {
             recommendationItems.firstOrNull { it.videoId != currentId }
         }
-        playerPanel.setUpcomingVideo(nextRecommendation?.title, nextRecommendation?.thumbnailUrl)
+        playerPanel.setUpcomingVideo(
+            nextRecommendation?.title,
+            nextRecommendation?.thumbnailUrl ?: nextRecommendation?.let { youtubeThumbnailUrl(it.videoId) }
+        )
     }
 
     private fun playNow(item: KaraokeSearchResult) {
@@ -1319,12 +1325,14 @@ class MainActivity : Activity() {
 
     private fun loadThumbnail(url: String?, imageView: ImageView) {
         if (url.isNullOrBlank()) return
-        if (thumbnailRequests[imageView] == url) return
-        thumbnailRequests[imageView] = url
         thumbnailMemoryCache.get(url)?.let { cached ->
-            imageView.setImageBitmap(cached)
+            if (imageView.tag == url) imageView.setImageBitmap(cached)
             return
         }
+        // Cache diperiksa lebih dulu: request yang sudah selesai tidak boleh
+        // membuat ImageView kosong hanya karena URL-nya pernah dimuat.
+        if (thumbnailRequests[imageView] == url) return
+        thumbnailRequests[imageView] = url
         thumbnailExecutor.execute {
             val cacheDirectory = File(cacheDir, "recommendation_thumbnails")
             val cacheFile = File(cacheDirectory, Integer.toHexString(url.hashCode()) + ".img")
@@ -1361,6 +1369,9 @@ class MainActivity : Activity() {
                     }
                 }
                 mainHandler.post {
+                    if (thumbnailRequests[imageView] == url) {
+                        thumbnailRequests.remove(imageView)
+                    }
                     if (!activityDestroyed && imageView.tag == url) {
                         imageView.setImageBitmap(bitmap)
                         KoroMotion.reveal(imageView)
