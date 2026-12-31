@@ -392,7 +392,6 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
             contentDescription = "Instal pembaruan aplikasi"
-            elevation = ui.dp(4).toFloat()
         }
         if (compactPhone) {
             val phoneActionHeight = ui.touchHeight(48)
