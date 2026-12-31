@@ -3,6 +3,9 @@ package dev.andikune.iokorokorotv.playback
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Network
+import android.os.Handler
+import android.os.Looper
 import android.view.SurfaceView
 import com.google.android.exoplayer2.C
 import com.google.android.exoplayer2.DefaultLoadControl
@@ -52,8 +55,30 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
                 player.bufferedPosition - player.currentPosition >= PREFETCH_BUFFER_GUARD_MS
         }
     )
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val connectivityManager =
+        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        private fun notifyPrefetcher() {
+            mainHandler.post { prefetcher.onNetworkChanged() }
+        }
+
+        override fun onAvailable(network: Network) = notifyPrefetcher()
+        override fun onLost(network: Network) = notifyPrefetcher()
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) =
+            notifyPrefetcher()
+    }
+    private var networkCallbackRegistered = false
 
     init {
+        if (android.os.Build.VERSION.SDK_INT >= 24 && connectivityManager != null) {
+            try {
+                connectivityManager.registerDefaultNetworkCallback(networkCallback)
+                networkCallbackRegistered = true
+            } catch (_: RuntimeException) {
+                networkCallbackRegistered = false
+            }
+        }
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
@@ -155,6 +180,14 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
         player.clearMediaItems()
     }
     override fun release() {
+        if (networkCallbackRegistered) {
+            try {
+                connectivityManager?.unregisterNetworkCallback(networkCallback)
+            } catch (_: RuntimeException) {
+                // The system may already have removed the callback.
+            }
+            networkCallbackRegistered = false
+        }
         prefetcher.release()
         player.release()
     }
