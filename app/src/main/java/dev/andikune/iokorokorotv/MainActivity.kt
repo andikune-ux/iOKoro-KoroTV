@@ -1995,7 +1995,7 @@ class MainActivity : Activity() {
         retryAttempt: Int,
         resumePositionMs: Long = 0L
     ) {
-        val retryHandler: ((String) -> Unit)? = if (retryAttempt == 0) {
+        val retryHandler: ((String, Long) -> Unit)? = if (retryAttempt == 0) {
             { playbackError, resumePosition ->
                 if (!activityDestroyed && !isFinishing && requestId == playbackRequestGeneration) {
                     playerPanel.showLoading(
