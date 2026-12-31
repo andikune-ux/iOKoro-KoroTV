@@ -359,22 +359,48 @@ class MainActivity : Activity() {
         statusParams.topMargin = ui.dp(20)
         outer.addView(statusCard, statusParams)
 
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        // Pada HP, tombol aksi ditumpuk vertikal agar tombol Instal tidak terjepit
+        // oleh tiga kolom sempit atau tertutup area bawah dialog.
+        val compactPhone = ui.isCompactPhone
+        val actions = LinearLayout(this).apply {
+            orientation = if (compactPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
         downloadPauseButton = popupActionButton("Jeda", true) {
             sendDownloadCommand(if (downloadCurrentState == UpdateDownloadService.STATE_PAUSED) UpdateDownloadService.ACTION_RESUME else UpdateDownloadService.ACTION_PAUSE)
         }
         downloadCancelButton = popupActionButton("Batalkan", false) {
             sendDownloadCommand(UpdateDownloadService.ACTION_CANCEL)
         }
-        actions.addView(downloadPauseButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f))
-        actions.addView(downloadCancelButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f).apply { leftMargin = ui.dp(10) })
         downloadInstallButton = popupActionButton("Instal", true) {
             val fileName = getSharedPreferences(UpdateDownloadService.PREFS, MODE_PRIVATE)
                 .getString(UpdateDownloadService.KEY_NAME, "") ?: ""
             dismissDownloadPopup()
             updateChecker.install(java.io.File(updateChecker.downloadDirectory(), fileName))
-        }.apply { visibility = View.GONE }
-        actions.addView(downloadInstallButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f).apply { leftMargin = ui.dp(10) })
+        }.apply {
+            visibility = View.GONE
+            isEnabled = true
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Instal pembaruan aplikasi"
+            elevation = ui.dp(4).toFloat()
+        }
+        if (compactPhone) {
+            val phoneActionHeight = ui.touchHeight(48)
+            actions.addView(downloadPauseButton, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, phoneActionHeight
+            ))
+            actions.addView(downloadCancelButton, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, phoneActionHeight
+            ).apply { topMargin = ui.dp(8) })
+            actions.addView(downloadInstallButton, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, phoneActionHeight
+            ).apply { topMargin = ui.dp(8) })
+        } else {
+            actions.addView(downloadPauseButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f))
+            actions.addView(downloadCancelButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f).apply { leftMargin = ui.dp(10) })
+            actions.addView(downloadInstallButton, LinearLayout.LayoutParams(0, ui.touchHeight(48), 1f).apply { leftMargin = ui.dp(10) })
+        }
         val actionParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         actionParams.topMargin = ui.dp(14)
         outer.addView(actions, actionParams)
