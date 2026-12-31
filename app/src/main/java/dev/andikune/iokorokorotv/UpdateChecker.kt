@@ -21,7 +21,22 @@ class UpdateChecker(private val activity: Activity) {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var isChecking = false
+    @Volatile private var appVisible = false
     private var pendingNotificationRelease: ReleaseInfo? = null
+
+    fun onAppForeground() {
+        appVisible = true
+        check()
+    }
+
+    fun onAppBackground() {
+        appVisible = false
+        mainHandler.removeCallbacks(retryCheckRunnable)
+    }
+
+    private val retryCheckRunnable = Runnable {
+        if (appVisible && !activity.isFinishing) check()
+    }
 
     fun check(showUpToDate: Boolean = false, force: Boolean = false) {
         val prefs = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
@@ -31,54 +46,123 @@ class UpdateChecker(private val activity: Activity) {
         executor.execute {
             val result = runCatching { fetchLatestRelease() }
             if (result.isSuccess) {
-                // Hanya pemeriksaan sukses yang memperbarui interval enam jam.
+                // Interval enam jam hanya dimulai setelah GitHub berhasil diperiksa.
                 prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
             }
             mainHandler.post {
                 isChecking = false
-                if (activity.isFinishing) return@post
+                if (activity.isFinishing || activity.isDestroyed) return@post
                 result.onSuccess { release ->
+                    mainHandler.removeCallbacks(retryCheckRunnable)
                     val current = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "0"
-                    if (compareVersions(release.version, current) > 0) showUpdateDialog(release)
-                    else if (showUpToDate) toast("iOKoro-KoroTV sudah versi terbaru.")
-                }.onFailure {
-                    if (showUpToDate) toast("Pemeriksaan update gagal: ${it.message ?: "jaringan tidak tersedia"}")
+                    if (compareVersions(release.version, current) > 0) {
+                        val skippedVersion = prefs.getString(KEY_SKIPPED_VERSION, null)
+                        if (skippedVersion != release.version) {
+                            showUpdateDialog(release, findDownloadedApk(release.version))
+                        }
+                    } else {
+                        if (skippedVersionIsInstalled(prefs.getString(KEY_SKIPPED_VERSION, null), current)) {
+                            prefs.edit().remove(KEY_SKIPPED_VERSION).apply()
+                        }
+                        if (showUpToDate) toast("iOKoro-KoroTV sudah versi terbaru.")
+                    }
+                }.onFailure { error ->
+                    if (showUpToDate) toast("Pemeriksaan update gagal: ${error.message ?: "jaringan tidak tersedia"}")
+                    // Sama seperti HOME.iO TV: kegagalan jaringan dicoba lagi 15 menit kemudian.
+                    if (appVisible) {
+                        mainHandler.removeCallbacks(retryCheckRunnable)
+                        mainHandler.postDelayed(retryCheckRunnable, RETRY_INTERVAL_MS)
+                    }
                 }
             }
+        }
+    }
+
+    private fun skippedVersionIsInstalled(skipped: String?, installed: String): Boolean =
+        skipped != null && compareVersions(installed, skipped) >= 0
+
+    private fun findDownloadedApk(version: String): File? {
+        return downloadedApks().firstOrNull { file ->
+            runCatching {
+                val info = activity.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                    ?: return@runCatching false
+                info.packageName == activity.packageName &&
+                    compareVersions(info.versionName ?: "", version) == 0 &&
+                    isNewerApk(file)
+            }.getOrDefault(false)
         }
     }
 
     private fun fetchLatestRelease(): ReleaseInfo {
         val connection = (URL(RELEASE_API).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 12000
-            readTimeout = 12000
+            connectTimeout = 15000
+            readTimeout = 15000
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "iOKoro-KoroTV-Updater")
         }
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
-            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            if (json.optBoolean("draft") || json.optBoolean("prerelease")) throw IllegalStateException("Rilis terbaru bukan rilis stabil.")
-            val tag = json.optString("tag_name")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
+            }
+            val releases = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            val stableReleases = (0 until releases.length())
+                .mapNotNull { releases.optJSONObject(it) }
+                .filter { release ->
+                    !release.optBoolean("draft", false) &&
+                        !release.optBoolean("prerelease", false) &&
+                        release.optString("tag_name").startsWith("v")
+                }
+                .mapNotNull { release ->
+                    val version = release.optString("tag_name").removePrefix("v").trim()
+                    if (parseVersion(version) == null) null else release
+                }
+            val latest = stableReleases.maxWithOrNull { left, right ->
+                compareVersions(
+                    left.optString("tag_name").removePrefix("v"),
+                    right.optString("tag_name").removePrefix("v")
+                )
+            } ?: throw IllegalStateException("Belum ada rilis stabil dengan format versi yang valid.")
+
+            val tag = latest.optString("tag_name")
             val version = tag.removePrefix("v").trim()
-            if (parseVersion(version) == null) throw IllegalStateException("Format versi rilis tidak valid.")
-            val assets = json.optJSONArray("assets") ?: throw IllegalStateException("APK rilis tidak ditemukan.")
-            val apks = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }.filter { it.optString("name").endsWith(".apk", true) }
+            val assets = latest.optJSONArray("assets") ?: throw IllegalStateException("APK rilis tidak ditemukan.")
+            val apks = (0 until assets.length())
+                .mapNotNull { assets.optJSONObject(it) }
+                .filter { it.optString("name").endsWith(".apk", true) }
             if (apks.size != 1) throw IllegalStateException("Rilis harus menyediakan tepat satu APK universal.")
             val url = apks[0].optString("browser_download_url")
-            if (!url.startsWith(TRUSTED_DOWNLOAD_PREFIX)) throw IllegalStateException("URL APK bukan dari repositori resmi.")
-            return ReleaseInfo(version, json.optString("name", "iOKoro-KoroTV $tag"), json.optString("body", "Pembaruan tersedia."), url)
-        } finally { connection.disconnect() }
+            if (!url.startsWith(TRUSTED_DOWNLOAD_PREFIX)) {
+                throw IllegalStateException("URL APK bukan dari repositori resmi.")
+            }
+            return ReleaseInfo(
+                version,
+                latest.optString("name", "iOKoro-KoroTV $tag"),
+                latest.optString("body", "Pembaruan tersedia."),
+                url
+            )
+        } finally {
+            connection.disconnect()
+        }
     }
 
-    private fun showUpdateDialog(release: ReleaseInfo) {
-        android.app.AlertDialog.Builder(activity)
-            .setTitle("Pembaruan tersedia")
-            .setMessage("Versi terbaru: ${release.version}\n\n${release.notes.take(1800)}\n\nUnduh APK dari GitHub Releases?")
+    private fun showUpdateDialog(release: ReleaseInfo, downloadedApk: File? = null) {
+        val builder = android.app.AlertDialog.Builder(activity)
+            .setTitle(if (downloadedApk != null) "Pembaruan siap dipasang" else "Pembaruan tersedia")
+            .setMessage(
+                "Versi terbaru: ${release.version}\n\n${release.notes.take(1800)}\n\n" +
+                    if (downloadedApk != null) "APK versi ini sudah selesai diunduh. Lanjutkan pemasangan?" 
+                    else "Unduh APK dari GitHub Releases?"
+            )
             .setNegativeButton("Nanti", null)
-            .setPositiveButton("Unduh APK") { _, _ -> startDownload(release) }
-            .show()
+            .setPositiveButton(if (downloadedApk != null) "Instal" else "Unduh APK") { _, _ ->
+                if (downloadedApk != null) install(downloadedApk) else startDownload(release)
+            }
+            .setNeutralButton("Lewati versi ini") { _, _ ->
+                activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
+                    .edit().putString(KEY_SKIPPED_VERSION, release.version).apply()
+            }
+        builder.show()
     }
 
     private fun startDownload(release: ReleaseInfo) {
@@ -208,10 +292,12 @@ class UpdateChecker(private val activity: Activity) {
     companion object {
         const val REQUEST_STORAGE = 7401
         const val REQUEST_NOTIFICATIONS = 7402
-        private const val RELEASE_API = "https://api.github.com/repos/andikune-ux/iOKoro-KoroTV/releases/latest"
+        private const val RELEASE_API = "https://api.github.com/repos/andikune-ux/iOKoro-KoroTV/releases?per_page=100"
         private const val TRUSTED_DOWNLOAD_PREFIX = "https://github.com/andikune-ux/iOKoro-KoroTV/releases/download/"
         private const val PREFS = "iokoro_update_preferences"
         private const val KEY_LAST_CHECK = "last_check"
+        private const val KEY_SKIPPED_VERSION = "skipped_version"
         private const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+        private const val RETRY_INTERVAL_MS = 15L * 60L * 1000L
     }
 }
