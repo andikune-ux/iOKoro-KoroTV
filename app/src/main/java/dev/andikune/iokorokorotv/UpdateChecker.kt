@@ -146,11 +146,13 @@ class UpdateChecker(private val activity: Activity) {
             val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                clipData = android.content.ClipData.newUri(
-                    activity.contentResolver,
-                    apkFile.name,
-                    uri
-                )
+                if (Build.VERSION.SDK_INT >= 16) {
+                    clipData = android.content.ClipData.newUri(
+                        activity.contentResolver,
+                        apkFile.name,
+                        uri
+                    )
+                }
             }
             if (intent.resolveActivity(activity.packageManager) == null) {
                 toast("Pemasang APK tidak tersedia di perangkat ini.")
