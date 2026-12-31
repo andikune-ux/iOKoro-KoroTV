@@ -59,6 +59,8 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         .retryOnConnectionFailure(true)
         .build()
     @Volatile private var searchTask: Future<*>? = null
+    private val resolveGeneration = AtomicInteger(0)
+    @Volatile private var resolveTask: Future<*>? = null
 
     @Synchronized
     private fun initializeExtractor() {
@@ -467,14 +469,19 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
         streamCache.remove(sourceUrl)
     }
 
+    @Synchronized
     fun resolve(sourceUrl: String, callback: (Result<ResolvedKaraokeStream>) -> Unit) {
-        executor.execute {
+        resolveTask?.cancel(true)
+        val generation = resolveGeneration.incrementAndGet()
+        resolveTask = executor.submit {
             val cached = synchronized(this) {
                 streamCache[sourceUrl]?.takeIf { System.currentTimeMillis() - it.first < STREAM_CACHE_TTL_MS }?.second
             }
             if (cached != null) {
-                callback(Result.success(cached))
-                return@execute
+                if (resolveGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                    callback(Result.success(cached))
+                }
+                return@submit
             }
             val result = runCatching {
                 initializeExtractor()
@@ -609,7 +616,9 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                 }
                 resolved
             }
-            callback(result)
+            if (resolveGeneration.get() == generation && !Thread.currentThread().isInterrupted) {
+                callback(result)
+            }
         }
     }
 
@@ -624,6 +633,9 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
     }
 
     fun shutdown() {
+        resolveGeneration.incrementAndGet()
+        resolveTask?.cancel(true)
+        resolveTask = null
         cancelSearch()
         cancelRecommendationSearch()
         searchCoordinator.shutdownNow()
