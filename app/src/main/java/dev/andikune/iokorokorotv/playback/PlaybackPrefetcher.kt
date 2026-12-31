@@ -54,15 +54,21 @@ internal class PlaybackPrefetcher(
      */
     fun onNetworkChanged() {
         val allowedItems = prefetchLimit().coerceIn(0, MAX_PREFETCH_ITEMS)
-        if (preloader != null && (allowedItems == 0 || completedItems >= allowedItems)) {
+        val pauseActivePrefetch = preloader != null &&
+            (allowedItems == 0 || completedItems >= allowedItems)
+        if (pauseActivePrefetch) {
             currentStream?.let(pending::addFirst)
             currentStream = null
             releasePreloader()
         }
-        generation++
-        handler.removeCallbacksAndMessages(null)
-        retryAttempts = 0
-        startNext()
+        // Do not invalidate an active preloader when the network budget still
+        // permits it; its listener owns the next queue transition.
+        if (preloader == null) {
+            generation++
+            handler.removeCallbacksAndMessages(null)
+            retryAttempts = 0
+            startNext()
+        }
     }
 
     fun cancel() {
