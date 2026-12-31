@@ -2790,12 +2790,14 @@ private class AvatarGlowFrame(
         clipToPadding = false
         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         setPadding(dp(2f).toInt(), dp(2f).toInt(), dp(2f).toInt(), dp(2f).toInt())
-        background = GradientDrawable().apply {
+        setBackgroundDrawable(GradientDrawable().apply {
             setColor(KoroTheme.surfaceRaised)
             cornerRadius = dp(23f)
             setStroke(dp(1f).toInt().coerceAtLeast(1), 0x557D8AA5)
+        })
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            elevation = dp(5f)
         }
-        elevation = dp(5f)
     }
 
     override fun onAttachedToWindow() {
