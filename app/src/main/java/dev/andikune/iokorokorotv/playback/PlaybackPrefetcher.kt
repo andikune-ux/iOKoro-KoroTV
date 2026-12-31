@@ -27,6 +27,8 @@ internal class PlaybackPrefetcher(
     private var preloader: ExoPlayer? = null
     private var generation = 0
     private var retryAttempts = 0
+    private var completedItems = 0
+    private var currentStream: ResolvedKaraokeStream? = null
 
     private val upstream = DefaultDataSource.Factory(
         appContext,
@@ -41,6 +43,25 @@ internal class PlaybackPrefetcher(
     fun replaceQueue(streams: List<ResolvedKaraokeStream>) {
         cancel()
         pending.addAll(streams.take(MAX_PREFETCH_ITEMS))
+        completedItems = 0
+        startNext()
+    }
+
+    /**
+     * Called when Android reports a connectivity/capability change. An active
+     * prefetch is returned to the front of the queue if its network budget is
+     * no longer available, while already cached items remain completed.
+     */
+    fun onNetworkChanged() {
+        val allowedItems = prefetchLimit().coerceIn(0, MAX_PREFETCH_ITEMS)
+        if (preloader != null && (allowedItems == 0 || completedItems >= allowedItems)) {
+            currentStream?.let(pending::addFirst)
+            currentStream = null
+            releasePreloader()
+        }
+        generation++
+        handler.removeCallbacksAndMessages(null)
+        retryAttempts = 0
         startNext()
     }
 
@@ -49,6 +70,8 @@ internal class PlaybackPrefetcher(
         handler.removeCallbacksAndMessages(null)
         pending.clear()
         retryAttempts = 0
+        completedItems = 0
+        currentStream = null
         releasePreloader()
     }
 
@@ -56,21 +79,20 @@ internal class PlaybackPrefetcher(
 
     private fun startNext() {
         if (preloader != null || pending.isEmpty()) return
-        if (pending.size > prefetchLimit().coerceIn(0, MAX_PREFETCH_ITEMS)) {
-            while (pending.size > prefetchLimit().coerceIn(0, MAX_PREFETCH_ITEMS)) pending.removeLast()
-            if (pending.isEmpty()) return
-        }
         val allowedItems = prefetchLimit().coerceIn(0, MAX_PREFETCH_ITEMS)
         if (allowedItems == 0) {
-            scheduleRetry(NETWORK_RETRY_DELAY_MS)
+            scheduleRetry()
             return
         }
+        if (completedItems >= allowedItems) return
         if (!foregroundHasBuffer()) {
-            scheduleRetry(RETRY_DELAY_MS)
+            scheduleRetry()
             return
         }
+
         retryAttempts = 0
         val stream = pending.removeFirst()
+        currentStream = stream
         val taskGeneration = generation
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(1_000, 5_000, 500, 1_000)
@@ -87,6 +109,8 @@ internal class PlaybackPrefetcher(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (taskGeneration != generation) return
                 if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) {
+                    currentStream = null
+                    completedItems++
                     releasePreloader()
                     handler.postDelayed({ if (taskGeneration == generation) startNext() }, 250L)
                 }
@@ -94,6 +118,7 @@ internal class PlaybackPrefetcher(
 
             override fun onPlayerError(error: com.google.android.exoplayer2.PlaybackException) {
                 if (taskGeneration != generation) return
+                currentStream = null
                 releasePreloader()
                 handler.postDelayed({ if (taskGeneration == generation) startNext() }, 500L)
             }
@@ -103,14 +128,16 @@ internal class PlaybackPrefetcher(
             player.prepare()
             player.playWhenReady = false
         } catch (_: Exception) {
+            currentStream = null
             releasePreloader()
             handler.postDelayed({ if (taskGeneration == generation) startNext() }, 500L)
         }
     }
 
-    private fun scheduleRetry(delayMs: Long) {
-        if (retryAttempts >= MAX_RETRY_ATTEMPTS) return
-        retryAttempts++
+    private fun scheduleRetry() {
+        val delayMs = (RETRY_BASE_DELAY_MS * (1L shl retryAttempts.coerceAtMost(3)))
+            .coerceAtMost(RETRY_MAX_DELAY_MS)
+        retryAttempts = (retryAttempts + 1).coerceAtMost(4)
         val taskGeneration = generation
         handler.postDelayed({
             if (taskGeneration == generation) startNext()
@@ -126,9 +153,8 @@ internal class PlaybackPrefetcher(
 
     companion object {
         private const val MAX_PREFETCH_ITEMS = 2
-        private const val RETRY_DELAY_MS = 2_000L
-        private const val NETWORK_RETRY_DELAY_MS = 5_000L
-        private const val MAX_RETRY_ATTEMPTS = 6
+        private const val RETRY_BASE_DELAY_MS = 2_000L
+        private const val RETRY_MAX_DELAY_MS = 16_000L
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
     }
