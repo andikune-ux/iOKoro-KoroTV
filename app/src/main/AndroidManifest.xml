@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-sdk tools:overrideLibrary="com.google.android.exoplayer2,com.google.android.exoplayer2.core,com.google.android.exoplayer2.extractor,com.google.android.exoplayer2.container,com.google.android.exoplayer2.upstream,com.google.android.exoplayer2.decoder,com.google.android.exoplayer2.database,com.google.android.exoplayer2.drm,com.google.android.exoplayer2.common,com.google.android.exoplayer2.source.hls,com.google.android.exoplayer2.source.dash" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
