@@ -887,7 +887,7 @@ class MainActivity : Activity() {
                 setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 13))
                 contentDescription = "Pilih avatar $title"
             }
-            val glow = AvatarGlowFrame(this, tint).apply {
+            val glow = AvatarGlowFrame(this).apply {
                 addView(AvatarIllustrationView(this@MainActivity, kind), FrameLayout.LayoutParams(
                     ui.dp(if (ui.isCompactPhone) 43 else 68),
                     ui.dp(if (ui.isCompactPhone) 43 else 68),
@@ -2749,46 +2749,53 @@ private class KoroGearIconView(context: android.content.Context) : View(context)
 }
 
 /** Native equivalent of NSiO's continuously moving avatar glow frame. */
+/** Native equivalent of NSiO's rounded-path avatar glow, recolored white and lavender. */
 private class AvatarGlowFrame(
-    context: android.content.Context,
-    private val tint: Int
+    context: android.content.Context
 ) : FrameLayout(context) {
+    private val density = resources.displayMetrics.density
+    private fun dp(value: Float): Float = value * density
+
     private val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 2500L
         repeatCount = android.animation.ValueAnimator.INFINITE
         interpolator = android.view.animation.LinearInterpolator()
         addUpdateListener { invalidate() }
     }
+    private val lavender = Color.rgb(184, 166, 255)
+    private val white = Color.WHITE
     private val broadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 8f
-        color = tint
-        alpha = 100
-        maskFilter = android.graphics.BlurMaskFilter(11f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        strokeWidth = dp(8f)
+        color = lavender
+        alpha = 118
+        maskFilter = android.graphics.BlurMaskFilter(dp(15f), android.graphics.BlurMaskFilter.Blur.NORMAL)
     }
     private val nearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2.5f
-        color = tint
-        alpha = 190
-        maskFilter = android.graphics.BlurMaskFilter(5f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        strokeWidth = dp(3f)
+        color = lavender
+        alpha = 155
+        maskFilter = android.graphics.BlurMaskFilter(dp(8f), android.graphics.BlurMaskFilter.Blur.NORMAL)
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = android.graphics.RectF()
     private val path = Path()
+    private val pathMeasure = android.graphics.PathMeasure()
+    private val point = FloatArray(2)
 
     init {
         setWillNotDraw(false)
         clipChildren = false
         clipToPadding = false
         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-        setPadding(2, 2, 2, 2)
+        setPadding(dp(2f).toInt(), dp(2f).toInt(), dp(2f).toInt(), dp(2f).toInt())
         background = GradientDrawable().apply {
             setColor(KoroTheme.surfaceRaised)
-            cornerRadius = 18f
-            setStroke(1, 0x557D8AA5)
+            cornerRadius = dp(23f)
+            setStroke(dp(1f).toInt().coerceAtLeast(1), 0x557D8AA5)
         }
-        elevation = 5f
+        elevation = dp(5f)
     }
 
     override fun onAttachedToWindow() {
@@ -2804,40 +2811,54 @@ private class AvatarGlowFrame(
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         if (width <= 0 || height <= 0) return
-        val inset = 4f
+
+        val inset = dp(4f)
         rect.set(inset, inset, width - inset, height - inset)
-        val radius = 18f
+        val radius = dp(23f)
         canvas.drawRoundRect(rect, radius, radius, broadPaint)
         canvas.drawRoundRect(rect, radius, radius, nearPaint)
+
         path.reset()
         path.addRoundRect(rect, radius, radius, Path.Direction.CW)
-        val measure = android.graphics.PathMeasure(path, false)
-        val length = measure.length
-        if (length <= 0f) return
+        pathMeasure.setPath(path, false)
+        val pathLength = pathMeasure.length
+        if (pathLength <= 0f) return
+
+        // Match NSiO: 30 moving points, a 34% trail, and four radial color stops.
         val phase = animator.animatedValue as? Float ?: 0f
-        val highlight = Color.rgb(
-            (Color.red(tint) + 45).coerceAtMost(255),
-            (Color.green(tint) + 45).coerceAtMost(255),
-            (Color.blue(tint) + 45).coerceAtMost(255)
-        )
-        val point = FloatArray(2)
-        for (index in 0 until 20) {
-            val progress = (phase - index / 20f * 0.34f + 1f) % 1f
-            measure.getPosTan(progress * length, point, null)
-            val strength = 1f - index / 20f
-            val radiusDot = 5f * (0.4f + 0.6f * strength)
+        val dotCount = 30
+        val tailLength = 0.34f
+        for (index in 0 until dotCount) {
+            val t = phase - (index.toFloat() / dotCount) * tailLength
+            val progress = ((t % 1f) + 1f) % 1f
+            pathMeasure.getPosTan(progress * pathLength, point, null)
+
+            val linear = 1f - index.toFloat() / dotCount
+            val alpha = (linear * linear * 0.88f + linear * 0.12f).coerceIn(0f, 1f)
+            val radiusDot = dp(8f) * (0.42f + 0.58f * linear)
+            val whiteAlpha = (alpha * 255f).toInt().coerceIn(0, 255)
+            val lavenderAlpha = (alpha * 0.82f * 255f).toInt().coerceIn(0, 255)
+            val softWhiteAlpha = (alpha * 0.28f * 255f).toInt().coerceIn(0, 255)
+
             dotPaint.shader = android.graphics.RadialGradient(
                 point[0], point[1], radiusDot,
                 intArrayOf(
-                    (strength * 255).toInt().coerceIn(0, 255).let { (it shl 24) or (highlight and 0x00FFFFFF) },
-                    (strength * 150).toInt().coerceIn(0, 150).let { (it shl 24) or (tint and 0x00FFFFFF) },
-                    Color.TRANSPARENT
+                    (whiteAlpha shl 24) or (white and 0x00FFFFFF),
+                    (lavenderAlpha shl 24) or (lavender and 0x00FFFFFF),
+                    (softWhiteAlpha shl 24) or (white and 0x00FFFFFF),
+                    0x00B8A6FF
                 ),
-                floatArrayOf(0f, 0.48f, 1f),
+                floatArrayOf(0f, 0.32f, 0.72f, 1f),
                 android.graphics.Shader.TileMode.CLAMP
+            )
+            dotPaint.maskFilter = android.graphics.BlurMaskFilter(
+                radiusDot * 0.55f,
+                android.graphics.BlurMaskFilter.Blur.NORMAL
             )
             canvas.drawCircle(point[0], point[1], radiusDot, dotPaint)
         }
+        dotPaint.shader = null
+        dotPaint.maskFilter = null
     }
 }
 
