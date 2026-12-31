@@ -560,21 +560,10 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                 val useSeparateTracks = separateVideo != null && separateAudio != null
                 val selectedVideo: Stream? = if (useSeparateTracks) separateVideo else muxedStream
                 val selectedAudio: Stream? = if (useSeparateTracks) separateAudio else null
-                val resolved = if (selectedVideo != null) {
-                    val videoManifest = dashManifestFor(selectedVideo)
-                    val audioManifest = selectedAudio?.let { dashManifestFor(it) }
-                    ResolvedKaraokeStream(
-                        streamUrl = selectedVideo.content,
-                        audioStreamUrl = selectedAudio?.content,
-                        videoMimeType = mimeFor(selectedVideo, videoManifest),
-                        audioMimeType = selectedAudio?.let { mimeFor(it, audioManifest) },
-                        videoDashManifest = videoManifest,
-                        audioDashManifest = audioManifest,
-                        title = info.name,
-                        channelName = info.uploaderName,
-                        durationSeconds = info.duration.coerceAtLeast(0L)
-                    )
-                } else if (Build.VERSION.SDK_INT >= 16 &&
+                // Prefer a source-level adaptive manifest when available. Selecting a
+                // single fixed-height track first would prevent ExoPlayer from adapting
+                // quality even when YouTube exposes a multi-representation DASH/HLS source.
+                val resolved = if (Build.VERSION.SDK_INT >= 16 &&
                     info.dashMpdUrl.startsWith("https://", true)) {
                     ResolvedKaraokeStream(
                         streamUrl = info.dashMpdUrl,
@@ -588,6 +577,20 @@ class NewPipeKaraokeSearchProvider(private val appContext: Context? = null) : Ka
                     ResolvedKaraokeStream(
                         streamUrl = info.hlsUrl,
                         videoMimeType = "application/x-mpegURL",
+                        title = info.name,
+                        channelName = info.uploaderName,
+                        durationSeconds = info.duration.coerceAtLeast(0L)
+                    )
+                } else if (selectedVideo != null) {
+                    val videoManifest = dashManifestFor(selectedVideo)
+                    val audioManifest = selectedAudio?.let { dashManifestFor(it) }
+                    ResolvedKaraokeStream(
+                        streamUrl = selectedVideo.content,
+                        audioStreamUrl = selectedAudio?.content,
+                        videoMimeType = mimeFor(selectedVideo, videoManifest),
+                        audioMimeType = selectedAudio?.let { mimeFor(it, audioManifest) },
+                        videoDashManifest = videoManifest,
+                        audioDashManifest = audioManifest,
                         title = info.name,
                         channelName = info.uploaderName,
                         durationSeconds = info.duration.coerceAtLeast(0L)
