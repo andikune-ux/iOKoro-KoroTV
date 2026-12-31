@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -887,8 +888,23 @@ class MainActivity : Activity() {
                 setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 13))
                 contentDescription = "Pilih avatar $title"
             }
+            val avatarIconRes = when (kind) {
+                "cowok" -> R.drawable.avatar_man_external
+                "cewek" -> R.drawable.avatar_woman_external
+                "pasangan" -> R.drawable.avatar_couple_external
+                else -> R.drawable.avatar_group_external
+            }
+            val avatarIcon = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Ikon avatar $title"
+                setImageDrawable(VectorDrawableCompat.create(resources, avatarIconRes, theme))
+                androidx.core.widget.ImageViewCompat.setImageTintList(
+                    this,
+                    android.content.res.ColorStateList.valueOf(tint)
+                )
+            }
             val glow = AvatarGlowFrame(this).apply {
-                addView(AvatarIllustrationView(this@MainActivity, kind), FrameLayout.LayoutParams(
+                addView(avatarIcon, FrameLayout.LayoutParams(
                     ui.dp(if (ui.isCompactPhone) 43 else 68),
                     ui.dp(if (ui.isCompactPhone) 43 else 68),
                     Gravity.CENTER
@@ -2863,70 +2879,3 @@ private class AvatarGlowFrame(
         dotPaint.maskFilter = null
     }
 }
-
-/** Small vector avatar illustrations avoid remote-image loading in the startup dialog. */
-private class AvatarIllustrationView(
-    context: android.content.Context,
-    private val kind: String
-) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-        val blue = Color.rgb(111, 183, 255)
-        val pink = Color.rgb(255, 157, 202)
-        val lavender = Color.rgb(199, 174, 255)
-        val mint = Color.rgb(133, 229, 190)
-
-        fun person(centerX: Float, scale: Float, color: Int, hairColor: Int) {
-            val headRadius = w * 0.13f * scale
-            val headY = h * 0.32f
-            paint.color = color
-            canvas.drawCircle(centerX, headY, headRadius, paint)
-            paint.color = hairColor
-            val hairPath = Path().apply {
-                val hairBounds = android.graphics.RectF(
-                    centerX - headRadius,
-                    headY - headRadius,
-                    centerX + headRadius,
-                    headY + headRadius
-                )
-                moveTo(hairBounds.left, headY)
-                arcTo(hairBounds, 180f, 180f, false)
-                close()
-            }
-            canvas.drawPath(hairPath, paint)
-            paint.color = color
-            val bodyWidth = w * 0.34f * scale
-            val bodyTop = headY + headRadius * 0.72f
-            val bodyRect = android.graphics.RectF(
-                centerX - bodyWidth / 2f, bodyTop,
-                centerX + bodyWidth / 2f, h * 0.91f
-            )
-            canvas.drawRoundRect(bodyRect, bodyWidth * 0.38f, bodyWidth * 0.38f, paint)
-        }
-
-        when (kind) {
-            "pasangan" -> {
-                person(w * 0.34f, 0.88f, pink, Color.rgb(116, 75, 104))
-                person(w * 0.68f, 0.88f, blue, Color.rgb(54, 83, 128))
-                paint.color = lavender
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = w * 0.045f
-                canvas.drawCircle(w * 0.5f, h * 0.57f, w * 0.075f, paint)
-                paint.style = Paint.Style.FILL
-            }
-            "grup" -> {
-                person(w * 0.25f, 0.66f, mint, Color.rgb(59, 116, 102))
-                person(w * 0.5f, 0.82f, lavender, Color.rgb(102, 79, 145))
-                person(w * 0.75f, 0.66f, blue, Color.rgb(54, 83, 128))
-            }
-            "cewek" -> person(w * 0.5f, 1f, pink, Color.rgb(151, 79, 121))
-            else -> person(w * 0.5f, 1f, blue, Color.rgb(54, 83, 128))
-        }
-    }
-}
-
