@@ -464,12 +464,21 @@ class PersistentPlayerPanel(
     fun setUpcomingVideo(title: String?, thumbnailUrl: String?) {
         upcomingVideoTitle = title?.takeIf { it.isNotBlank() }
         upcomingPreviewTitle.text = upcomingVideoTitle.orEmpty()
-        upcomingPreviewThumbnail.setImageDrawable(null)
-        upcomingPreviewThumbnail.tag = thumbnailUrl
+        val thumbnailChanged = upcomingPreviewThumbnail.tag != thumbnailUrl
+        if (thumbnailChanged) {
+            upcomingPreviewThumbnail.setImageDrawable(null)
+            upcomingPreviewThumbnail.tag = thumbnailUrl
+        }
         if (upcomingVideoTitle == null) {
+            upcomingPreviewThumbnail.setImageDrawable(null)
+            upcomingPreviewThumbnail.tag = null
             setUpcomingPreviewVisible(false)
         } else if (!thumbnailUrl.isNullOrBlank()) {
+            // Tetap minta loader memeriksa cache walaupun URL tidak berubah.
             onLoadUpcomingThumbnail?.invoke(thumbnailUrl, upcomingPreviewThumbnail)
+        } else {
+            upcomingPreviewThumbnail.setImageDrawable(null)
+            upcomingPreviewThumbnail.tag = null
         }
     }
 
