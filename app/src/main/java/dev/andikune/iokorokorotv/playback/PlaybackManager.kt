@@ -3,6 +3,7 @@ package dev.andikune.iokorokorotv.playback
 import android.content.Context
 import android.os.Build
 import android.view.SurfaceView
+import dev.andikune.iokorokorotv.youtube.ResolvedKaraokeStream
 
 /** Keeps API-specific player classes out of the common UI contract. */
 class PlaybackManager(context: Context) {
@@ -17,6 +18,8 @@ class PlaybackManager(context: Context) {
     fun attach(surface: SurfaceView) = engine.attachSurface(surface)
     fun play(url: String) = engine.playUrl(url)
     fun play(videoUrl: String, audioUrl: String?, videoMimeType: String? = null, audioMimeType: String? = null, videoDashManifest: String? = null, audioDashManifest: String? = null) = engine.playUrls(videoUrl, audioUrl, videoMimeType, audioMimeType, videoDashManifest, audioDashManifest)
+    fun prefetchUpcoming(streams: List<ResolvedKaraokeStream>) = engine.prefetchUpcoming(streams)
+    fun cancelPrefetch() = engine.cancelPrefetch()
     fun pause() = engine.pause()
     fun resume() = engine.resume()
     fun stop() = engine.stop()
