@@ -82,7 +82,7 @@ class MainActivity : Activity() {
     private var recommendationItems: List<KaraokeSearchResult> = emptyList()
     private var recommendationScrollY = 0
     private var recommendationFocusedVideoId: String? = null
-    private lateinit var recommendationProvider: NewPipeKaraokeSearchProvider
+    private val recommendationProvider by lazy { karaokeProvider }
     private val thumbnailExecutor = Executors.newFixedThreadPool(3)
     private val thumbnailRequests = java.util.Collections.synchronizedMap(java.util.WeakHashMap<ImageView, String>())
     private val thumbnailMemoryCache = object : LruCache<String, android.graphics.Bitmap>(4 * 1024) {
@@ -138,7 +138,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         ui = ResponsiveUi(this, ResponsiveUi.DEFAULT_SCALE)
         database = KaraokeDatabase(this)
-        recommendationProvider = NewPipeKaraokeSearchProvider(applicationContext)
         updateChecker = UpdateChecker(this)
         getSharedPreferences(PERSONALIZATION_PREFS, MODE_PRIVATE).let { prefs ->
             selectedAvatar = prefs.getString(KEY_SELECTED_AVATAR, "Cowok") ?: "Cowok"
@@ -2676,7 +2675,6 @@ class MainActivity : Activity() {
         searchGeneration++
         playbackRequestGeneration++
         karaokeProvider.shutdown()
-        if (::recommendationProvider.isInitialized) recommendationProvider.shutdown()
         thumbnailExecutor.shutdownNow()
         thumbnailMemoryCache.evictAll()
         thumbnailRequests.clear()
