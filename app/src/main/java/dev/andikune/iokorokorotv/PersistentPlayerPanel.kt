@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.andikune.iokorokorotv.data.QueueItem
 import dev.andikune.iokorokorotv.playback.PlaybackManager
+import dev.andikune.iokorokorotv.youtube.ResolvedKaraokeStream
 
 /**
  * Player dock that stays outside the scrolling content column.
@@ -684,6 +685,14 @@ class PersistentPlayerPanel(
         playbackErrorHandler = onPlaybackError
         playback.play(url, audioStreamUrl, videoMimeType, audioMimeType, videoDashManifest, audioDashManifest)
         updatePlayButton()
+    }
+
+    fun prefetchUpcoming(streams: List<ResolvedKaraokeStream>) {
+        playback.prefetchUpcoming(streams.take(2))
+    }
+
+    fun cancelPrefetch() {
+        playback.cancelPrefetch()
     }
 
     fun requestPlayFocus() {
