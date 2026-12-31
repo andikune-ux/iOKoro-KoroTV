@@ -149,14 +149,18 @@ class MainActivity : Activity() {
             window.navigationBarColor = backgroundColor
         }
         buildScreen()
+        // Periksa rilis sebelum dialog pemilihan avatar/genre ditampilkan.
+        updateChecker.onAppForeground {
+            if (!isFinishing && !activityDestroyed) showAvatarSelectionDialog()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         registerDownloadReceiver()
         restoreDownloadProgress(showTerminalPopup = false)
-        // Pemeriksaan OTA dimulai setelah pengguna menyelesaikan pilihan avatar dan genre.
-        // Saat kembali dari latar belakang, interval enam jam tetap dihormati.
+        // Saat aplikasi kembali dari latar belakang, cek update langsung dijalankan.
+        // Pemeriksaan pertama sudah dilakukan sebelum dialog avatar/genre ditampilkan.
         if (::updateChecker.isInitialized && startupSelectionCompleted) updateChecker.onAppForeground()
     }
 
@@ -934,8 +938,7 @@ class MainActivity : Activity() {
         playerPanel.attachUpcomingPreviewToScreen(tvCanvas)
         showHome()
         navItems.firstOrNull()?.requestFocus()
-        // Pemilihan avatar ditampilkan setiap kali aplikasi dimulai.
-        mainHandler.post { if (!isFinishing && !activityDestroyed) showAvatarSelectionDialog() }
+        // Dialog avatar ditampilkan setelah pemeriksaan update awal selesai.
     }
 
     private fun showAvatarSelectionDialog() {
