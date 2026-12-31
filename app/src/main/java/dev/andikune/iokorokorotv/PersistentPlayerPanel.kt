@@ -45,7 +45,7 @@ class PersistentPlayerPanel(
     var onLoadUpcomingThumbnail: ((String?, ImageView) -> Unit)? = null
     private val handler = Handler(Looper.getMainLooper())
     private var released = false
-    private var playbackErrorHandler: ((String) -> Unit)? = null
+    private var playbackErrorHandler: ((String, Long) -> Unit)? = null
     private lateinit var videoFrame: FrameLayout
     private lateinit var detailsPanel: LinearLayout
     private var fullscreenPresentation = false
@@ -393,7 +393,7 @@ class PersistentPlayerPanel(
                     keepScreenOn = false
                     val retry = playbackErrorHandler
                     playbackErrorHandler = null
-                    if (retry != null) retry(message) else showError(message)
+                    if (retry != null) retry(message, playback.positionMs()) else showError(message)
                 }
             }
         }
@@ -672,18 +672,20 @@ class PersistentPlayerPanel(
         url: String,
         title: String,
         channel: String,
-        onPlaybackError: ((String) -> Unit)? = null,
+        onPlaybackError: ((String, Long) -> Unit)? = null,
         audioStreamUrl: String? = null,
         videoMimeType: String? = null,
         audioMimeType: String? = null,
         videoDashManifest: String? = null,
-        audioDashManifest: String? = null
+        audioDashManifest: String? = null,
+        resumePositionMs: Long = 0L
     ) {
         if (fullscreenPresentation) onRequestExitFullscreen?.invoke()
         setCelebrationActive(false)
         showLoading(title, channel, "MENYIAPKAN PEMUTARAN…")
         playbackErrorHandler = onPlaybackError
         playback.play(url, audioStreamUrl, videoMimeType, audioMimeType, videoDashManifest, audioDashManifest)
+        if (resumePositionMs > 0L) playback.seekTo(resumePositionMs)
         updatePlayButton()
     }
 
