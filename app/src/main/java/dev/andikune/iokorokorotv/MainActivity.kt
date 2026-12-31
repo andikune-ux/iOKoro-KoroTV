@@ -2887,11 +2887,18 @@ private class AvatarIllustrationView(
             paint.color = color
             canvas.drawCircle(centerX, headY, headRadius, paint)
             paint.color = hairColor
-            canvas.drawArc(
-                centerX - headRadius, headY - headRadius,
-                centerX + headRadius, headY + headRadius,
-                180f, 180f, true, paint
-            )
+            val hairPath = Path().apply {
+                val hairBounds = android.graphics.RectF(
+                    centerX - headRadius,
+                    headY - headRadius,
+                    centerX + headRadius,
+                    headY + headRadius
+                )
+                moveTo(hairBounds.left, headY)
+                arcTo(hairBounds, 180f, 180f, false)
+                close()
+            }
+            canvas.drawPath(hairPath, paint)
             paint.color = color
             val bodyWidth = w * 0.34f * scale
             val bodyTop = headY + headRadius * 0.72f
