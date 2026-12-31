@@ -1111,20 +1111,90 @@ class MainActivity : Activity() {
         else -> emptyList()
     }
 
+    private fun recommendationAvatarKeywords(avatar: String): List<String> = when (avatar) {
+        "Cewek" -> listOf("suara wanita", "suara perempuan", "vokal wanita", "vokal perempuan",
+            "female vocal", "female karaoke", "versi wanita", "penyanyi wanita", "cewek")
+        "Pasangan" -> listOf("duet", "male and female", "pria wanita", "cowok cewek",
+            "pasangan", "duo vocal", "duo vokal")
+        "Grup" -> listOf("group vocal", "group vocals", "grup vokal", "vokal grup",
+            "paduan suara", "choir", "vocal group")
+        else -> listOf("suara pria", "suara laki laki", "vokal pria", "vokal laki laki",
+            "male vocal", "male karaoke", "versi pria", "penyanyi pria", "cowok")
+    }
+
+    private fun recommendationAvatarSearchTerms(avatar: String): List<String> = when (avatar) {
+        "Cewek" -> listOf("suara wanita", "female vocal", "versi cewek")
+        "Pasangan" -> listOf("duet pria wanita", "duet pasangan")
+        "Grup" -> listOf("vokal grup", "group vocal")
+        else -> listOf("suara pria", "male vocal", "versi cowok")
+    }
+
+    private fun recommendationGenreSearchTerms(genre: String): List<String> = when (genre) {
+        "Dangdut" -> listOf("dangdut")
+        "Koplo" -> listOf("koplo", "dangdut koplo")
+        "Hip-Hop" -> listOf("hip hop", "hip-hop")
+        "Pop Indonesia" -> listOf("pop indonesia", "lagu indonesia")
+        "Pop Barat" -> listOf("pop barat", "western pop")
+        "Pop Korea" -> listOf("kpop", "k-pop")
+        "Slow Rock" -> listOf("slow rock", "slowrock")
+        "Lagu Galau" -> listOf("lagu galau", "galau")
+        "Lagu Romantis" -> listOf("lagu romantis", "romantic")
+        "Lagu Lawas" -> listOf("lagu lawas", "nostalgia", "oldies")
+        "Lagu Daerah" -> listOf("lagu daerah")
+        "Lagu Pesta" -> listOf("lagu pesta", "party")
+        "Soundtrack Film" -> listOf("soundtrack", "ost")
+        "Anak-anak" -> listOf("lagu anak", "anak anak")
+        else -> recommendationGenreKeywords(genre)
+    }
+
+    private fun recommendationSearchQueries(): List<String> {
+        if (selectedGenre == "Bebas") {
+            return listOf(
+                "karaoke populer Indonesia viral terbaru",
+                "karaoke " + recommendationAvatarSearchTerms(selectedAvatar).first() + " Indonesia",
+                "karaoke duet populer Indonesia"
+            ).distinct()
+        }
+        val genre = recommendationGenreSearchTerms(selectedGenre).firstOrNull() ?: selectedGenre.lowercase()
+        val voice = recommendationAvatarSearchTerms(selectedAvatar).first()
+        return listOf(
+            "karaoke $genre $voice Indonesia",
+            "karaoke $genre Indonesia",
+            "karaoke $genre populer Indonesia",
+            "karaoke $genre viral terbaru",
+            "karaoke populer Indonesia viral terbaru"
+        ).distinct()
+    }
+
     private fun rankRecommendations(items: List<KaraokeSearchResult>): List<KaraokeSearchResult> {
-        val selectedKeywords = recommendationGenreKeywords(selectedGenre)
-        val avatarPriority = genresForAvatar(selectedAvatar).drop(1).take(10)
-            .flatMap { recommendationGenreKeywords(it) }.distinct()
+        val selectedKeywords = recommendationGenreSearchTerms(selectedGenre)
+        val avatarKeywords = recommendationAvatarKeywords(selectedAvatar)
+        val oppositeAvatarKeywords = when (selectedAvatar) {
+            "Cewek" -> listOf("suara pria", "male vocal", "versi cowok", "penyanyi pria")
+            "Cowok" -> listOf("suara wanita", "female vocal", "versi cewek", "penyanyi wanita")
+            else -> emptyList()
+        }
         val trendKeywords = listOf("viral", "trending", "terbaru", "2026", "2025", "hits", "populer")
         return items.withIndex().sortedWith(
             compareByDescending<IndexedValue<KaraokeSearchResult>> { indexed ->
                 val item = indexed.value
-                val text = (item.title + " " + item.channelName).lowercase(java.util.Locale.ROOT)
+                val text = (item.title + " " + item.channelName)
+                    .lowercase(java.util.Locale.ROOT)
+                    .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
                 var score = 0
-                if (selectedGenre != "Bebas" && selectedKeywords.any { text.contains(it) }) score += 100
-                if (avatarPriority.any { text.contains(it) }) score += 12
+                val genreMatch = selectedGenre != "Bebas" &&
+                    selectedKeywords.any { text.contains(it.lowercase(java.util.Locale.ROOT)) }
+                if (genreMatch) score += 120
+                if (selectedGenre != "Bebas" && !genreMatch) score -= 8
+                if (avatarKeywords.any { text.contains(it) }) score += 32
+                if (oppositeAvatarKeywords.any { text.contains(it) }) score -= 22
+                if (selectedAvatar == "Pasangan" && text.contains("duet")) score += 28
+                if (selectedAvatar == "Grup" &&
+                    listOf("grup", "group", "vocal group", "vokal grup").any { text.contains(it) }) score += 28
                 if (trendKeywords.any { text.contains(it) }) score += 7
-                if (item.matchType == dev.andikune.iokorokorotv.youtube.MatchType.KARAOKE) score += 6
+                if (item.matchType == dev.andikune.iokorokorotv.youtube.MatchType.KARAOKE) score += 10
+                if (item.matchType == dev.andikune.iokorokorotv.youtube.MatchType.MINUS_ONE ||
+                    item.matchType == dev.andikune.iokorokorotv.youtube.MatchType.BACKING_TRACK) score += 6
                 if (text.contains("karaoke") || text.contains("minus one")) score += 4
                 score
             }.thenBy { indexed -> indexed.index }
@@ -1451,12 +1521,8 @@ class MainActivity : Activity() {
                 setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
             })
         }
-        val recommendationQuery = if (selectedGenre == "Bebas") {
-            "lagu karaoke populer Indonesia viral terbaru"
-        } else {
-            "karaoke $selectedGenre populer Indonesia viral terbaru"
-        }
-        recommendationProvider.searchRecommendations(recommendationQuery) { result, isFinal ->
+        val recommendationQueries = recommendationSearchQueries()
+        recommendationProvider.searchRecommendations(recommendationQueries) { result, isFinal ->
             runOnUiThread {
                 if (activityDestroyed || isFinishing) return@runOnUiThread
                 recommendationsLoading = !isFinal
