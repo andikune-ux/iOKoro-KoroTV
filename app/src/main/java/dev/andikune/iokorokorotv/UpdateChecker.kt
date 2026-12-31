@@ -133,8 +133,23 @@ class UpdateChecker(private val activity: Activity) {
         return directory.listFiles()?.filter { it.isFile && it.extension.equals("apk", true) }?.sortedByDescending { it.lastModified() } ?: emptyList()
     }
 
+    fun isNewerApk(file: File): Boolean {
+        if (!file.exists() || !file.isFile) return false
+        return runCatching {
+            val archive = activity.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                ?: return@runCatching false
+            if (archive.packageName != activity.packageName) return@runCatching false
+            val installed = activity.packageManager.getPackageInfo(activity.packageName, 0)
+            archive.versionCode > installed.versionCode
+        }.getOrDefault(false)
+    }
+
     fun install(file: File) {
         if (!file.exists() || !file.isFile) { toast("File APK tidak ditemukan."); return }
+        if (!isNewerApk(file)) {
+            toast("APK ini bukan versi yang lebih baru. Aplikasi sudah menggunakan versi yang sama atau lebih tinggi.")
+            return
+        }
         if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
             activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
             toast("Aktifkan izin Izinkan dari sumber ini, lalu tekan Instal kembali.")
