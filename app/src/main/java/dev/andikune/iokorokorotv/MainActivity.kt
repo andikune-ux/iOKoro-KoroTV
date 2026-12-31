@@ -52,6 +52,9 @@ private const val KEY_COPY_TEXT_ENABLED = "developer_copy_text_enabled"
 private const val KEY_UI_SCALE = "developer_ui_scale"
 private const val MAX_THUMBNAIL_CACHE_BYTES = 24L * 1024L * 1024L
 private const val REQUEST_VOICE_SEARCH = 4207
+private const val PERSONALIZATION_PREFS = "iokoro_personalization"
+private const val KEY_SELECTED_AVATAR = "selected_avatar"
+private const val KEY_SELECTED_GENRE = "selected_genre"
 
 class MainActivity : Activity() {
     private val karaokeProvider by lazy { NewPipeKaraokeSearchProvider(applicationContext) }
@@ -100,6 +103,8 @@ class MainActivity : Activity() {
     private var playbackRequestGeneration = 0
     private var activeSearchInput: EditText? = null
     private var voiceSearchPending = false
+    private var selectedAvatar = "Cowok"
+    private var selectedGenre = "Bebas"
     private var focusActivityListener: android.view.ViewTreeObserver.OnGlobalFocusChangeListener? = null
     @Volatile private var activityDestroyed = false
     private var downloadReceiverRegistered = false
@@ -134,6 +139,10 @@ class MainActivity : Activity() {
         database = KaraokeDatabase(this)
         recommendationProvider = NewPipeKaraokeSearchProvider(applicationContext)
         updateChecker = UpdateChecker(this)
+        getSharedPreferences(PERSONALIZATION_PREFS, MODE_PRIVATE).let { prefs ->
+            selectedAvatar = prefs.getString(KEY_SELECTED_AVATAR, "Cowok") ?: "Cowok"
+            selectedGenre = prefs.getString(KEY_SELECTED_GENRE, "Bebas") ?: "Bebas"
+        }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
             window.statusBarColor = backgroundColor
             window.navigationBarColor = backgroundColor
@@ -837,6 +846,273 @@ class MainActivity : Activity() {
         playerPanel.attachUpcomingPreviewToScreen(tvCanvas)
         showHome()
         navItems.firstOrNull()?.requestFocus()
+        // Pemilihan avatar ditampilkan setiap kali aplikasi dimulai.
+        mainHandler.post { if (!isFinishing && !activityDestroyed) showAvatarSelectionDialog() }
+    }
+
+    private fun showAvatarSelectionDialog() {
+        if (isFinishing || activityDestroyed) return
+        val dialog = Dialog(this)
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 22))
+        }
+        outer.addView(label("PILIH AVATAR", if (ui.isCompactPhone) 13 else 19, KoroTheme.textPrimary, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, ui.dp(3), 0, ui.dp(4))
+        })
+        outer.addView(label("Pilih avatar untuk menyesuaikan rekomendasi karaoke", if (ui.isCompactPhone) 8 else 11, KoroTheme.textSecondary, false).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, ui.dp(12))
+        })
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val avatars = listOf(
+            Triple("Cowok", Color.rgb(103, 178, 255), "cowok"),
+            Triple("Cewek", Color.rgb(245, 145, 190), "cewek"),
+            Triple("Pasangan", Color.rgb(183, 153, 255), "pasangan"),
+            Triple("Grup", Color.rgb(111, 218, 174), "grup")
+        )
+        avatars.forEachIndexed { index, (title, tint, kind) ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                setPadding(ui.dp(2), ui.dp(2), ui.dp(2), ui.dp(2))
+                setBackgroundDrawable(focusBackground(Color.TRANSPARENT, 13))
+                contentDescription = "Pilih avatar $title"
+            }
+            val glow = AvatarGlowFrame(this, tint).apply {
+                addView(AvatarIllustrationView(this@MainActivity, kind), FrameLayout.LayoutParams(
+                    ui.dp(if (ui.isCompactPhone) 43 else 68),
+                    ui.dp(if (ui.isCompactPhone) 43 else 68),
+                    Gravity.CENTER
+                ))
+            }
+            tile.addView(glow, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ui.dp(if (ui.isCompactPhone) 61 else 91)
+            ))
+            tile.addView(label(title, if (ui.isCompactPhone) 8 else 12, KoroTheme.textPrimary, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, ui.dp(5), 0, ui.dp(2))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            tile.setOnClickListener {
+                selectedAvatar = title
+                getSharedPreferences(PERSONALIZATION_PREFS, MODE_PRIVATE).edit()
+                    .putString(KEY_SELECTED_AVATAR, selectedAvatar).apply()
+                dialog.dismiss()
+                showGenreSelectionDialog(selectedAvatar)
+            }
+            KoroMotion.bindFocus(tile, 1.045f, 150L)
+            KoroMotion.animateIn(tile, index * 45L, ui.dp(7).toFloat(), 230L)
+            row.addView(tile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = ui.dp(2)
+                rightMargin = ui.dp(2)
+            })
+        }
+        outer.addView(row, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.setContentView(outer)
+        dialog.setCancelable(false)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.96f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        (row.getChildAt(0) as? View)?.requestFocus()
+    }
+
+    private fun genresForAvatar(avatar: String): List<String> {
+        val all = listOf(
+            "Bebas", "Pop Indonesia", "Dangdut", "Koplo", "Pop Barat", "Pop Korea",
+            "Rock", "Slow Rock", "Lagu Lawas", "Akustik", "Campursari", "Keroncong",
+            "Lagu Daerah", "Lagu Galau", "Lagu Romantis", "Duet", "Lagu Pesta",
+            "Reggae", "R&B", "Hip-Hop", "Rap", "Metal", "Jazz", "Blues",
+            "Religi", "Mandarin", "Jepang", "India", "Disco", "EDM", "Remix",
+            "Soundtrack Film", "Anak-anak", "Country", "Instrumental"
+        )
+        val priority = when (avatar) {
+            "Cewek" -> listOf(
+                "Bebas", "Pop Indonesia", "Pop Barat", "Pop Korea", "Dangdut", "Lagu Galau",
+                "Lagu Romantis", "Slow Rock", "Akustik", "Lagu Lawas", "R&B", "Koplo",
+                "India", "Jepang", "Mandarin", "Religi"
+            )
+            "Pasangan" -> listOf(
+                "Bebas", "Pop Indonesia", "Duet", "Lagu Romantis", "Dangdut", "Pop Barat",
+                "Slow Rock", "Koplo", "Pop Korea", "Akustik", "Lagu Lawas", "Campursari",
+                "Soundtrack Film", "India", "Jepang", "Mandarin"
+            )
+            "Grup" -> listOf(
+                "Bebas", "Dangdut", "Koplo", "Lagu Pesta", "Pop Indonesia", "Pop Barat",
+                "Rock", "Lagu Daerah", "Campursari", "Lagu Lawas", "Reggae", "Disco",
+                "Remix", "Hip-Hop", "Anak-anak", "Religi"
+            )
+            else -> listOf(
+                "Bebas", "Dangdut", "Pop Indonesia", "Koplo", "Rock", "Slow Rock",
+                "Pop Barat", "Campursari", "Lagu Lawas", "Akustik", "Reggae", "Hip-Hop",
+                "Metal", "Religi", "Jazz", "Blues"
+            )
+        }
+        return priority + all.filterNot { it in priority }
+    }
+
+    private fun showGenreSelectionDialog(avatar: String) {
+        if (isFinishing || activityDestroyed) return
+        val dialog = Dialog(this)
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(10))
+            setBackgroundDrawable(rounded(KoroTheme.surface, 22))
+        }
+        outer.addView(label("PILIH GENRE KARAOKE", if (ui.isCompactPhone) 12 else 18, KoroTheme.textPrimary, true).apply {
+            gravity = Gravity.CENTER
+        })
+        outer.addView(label("Avatar $avatar • Genre pilihan menjadi prioritas rekomendasi", if (ui.isCompactPhone) 8 else 11, KoroTheme.textSecondary, false).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, ui.dp(4), 0, ui.dp(10))
+        })
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val genres = genresForAvatar(avatar)
+        genres.chunked(4).forEachIndexed { rowIndex, group ->
+            val genreRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            group.forEachIndexed { columnIndex, genre ->
+                val tile = TextView(this).apply {
+                    text = genre
+                    textSize = ui.sp(if (ui.isCompactPhone) 8.5f else 11f)
+                    setTextColor(KoroTheme.textPrimary)
+                    typeface = if (genre == "Bebas") Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    isClickable = true
+                    setPadding(ui.dp(3), ui.dp(4), ui.dp(3), ui.dp(4))
+                    setBackgroundDrawable(focusBackground(
+                        if (genre == selectedGenre) KoroTheme.accentPressed else KoroTheme.surfaceRaised, 12
+                    ))
+                    contentDescription = "Pilih genre $genre"
+                    setOnClickListener {
+                        selectedGenre = genre
+                        getSharedPreferences(PERSONALIZATION_PREFS, MODE_PRIVATE).edit()
+                            .putString(KEY_SELECTED_AVATAR, selectedAvatar)
+                            .putString(KEY_SELECTED_GENRE, selectedGenre)
+                            .apply()
+                        dialog.dismiss()
+                        recommendationScrollY = 0
+                        recommendationFocusedVideoId = null
+                        recommendationsLoading = false
+                        loadRecommendations(retry = true)
+                    }
+                }
+                bindPopupFocusOutline(tile, 12)
+                KoroMotion.animateIn(tile, (rowIndex * 4 + columnIndex) * 18L, ui.dp(4).toFloat(), 190L)
+                genreRow.addView(tile, LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 43 else 54), 1f).apply {
+                    leftMargin = ui.dp(3)
+                    rightMargin = ui.dp(3)
+                    bottomMargin = ui.dp(6)
+                })
+            }
+            repeat(4 - group.size) {
+                genreRow.addView(View(this), LinearLayout.LayoutParams(0, ui.dp(if (ui.isCompactPhone) 43 else 54), 1f))
+            }
+            grid.addView(genreRow)
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            addView(grid, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        outer.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ui.dp(if (ui.isCompactPhone) 218 else 286)
+        ))
+        val back = popupActionButton("‹  Kembali ke Avatar", false) {
+            dialog.dismiss()
+            showAvatarSelectionDialog()
+        }
+        outer.addView(back, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.touchHeight(42)).apply {
+            topMargin = ui.dp(7)
+        })
+        dialog.setContentView(outer)
+        dialog.setCancelable(false)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.96f).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        grid.getChildAt(0)?.let { firstRow ->
+            (firstRow as? ViewGroup)?.getChildAt(0)?.requestFocus()
+        }
+    }
+
+    private fun recommendationGenreKeywords(genre: String): List<String> = when (genre) {
+        "Dangdut" -> listOf("dangdut")
+        "Koplo" -> listOf("koplo", "kendang")
+        "Pop Indonesia" -> listOf("pop indonesia", "lagu indonesia", "indonesia pop")
+        "Pop Barat" -> listOf("pop barat", "western", "english")
+        "Pop Korea" -> listOf("kpop", "k-pop", "korea")
+        "Slow Rock" -> listOf("slow rock", "slowrock")
+        "Rock" -> listOf("rock")
+        "Campursari" -> listOf("campursari")
+        "Keroncong" -> listOf("keroncong")
+        "Lagu Daerah" -> listOf("lagu daerah", "daerah")
+        "Lagu Galau" -> listOf("galau", "sad song")
+        "Lagu Romantis" -> listOf("romantis", "romantic", "love song")
+        "Duet" -> listOf("duet")
+        "Lagu Pesta" -> listOf("party", "pesta")
+        "Reggae" -> listOf("reggae")
+        "R&B" -> listOf("r&b", "rnb")
+        "Hip-Hop" -> listOf("hip hop", "hip-hop")
+        "Rap" -> listOf("rap")
+        "Metal" -> listOf("metal")
+        "Jazz" -> listOf("jazz")
+        "Blues" -> listOf("blues")
+        "Religi" -> listOf("religi", "rohani", "islami")
+        "Mandarin" -> listOf("mandarin", "chinese")
+        "Jepang" -> listOf("jepang", "japanese", "j-pop", "jpop")
+        "India" -> listOf("india", "hindi", "bollywood")
+        "Disco" -> listOf("disco")
+        "EDM" -> listOf("edm", "electronic dance")
+        "Remix" -> listOf("remix")
+        "Soundtrack Film" -> listOf("soundtrack", "ost")
+        "Anak-anak" -> listOf("anak", "kids", "children")
+        "Country" -> listOf("country")
+        "Instrumental" -> listOf("instrumental", "minus one")
+        "Akustik" -> listOf("akustik", "acoustic")
+        "Lagu Lawas" -> listOf("lawas", "nostalgia", "oldies")
+        else -> emptyList()
+    }
+
+    private fun rankRecommendations(items: List<KaraokeSearchResult>): List<KaraokeSearchResult> {
+        val selectedKeywords = recommendationGenreKeywords(selectedGenre)
+        val avatarPriority = genresForAvatar(selectedAvatar).drop(1).take(10)
+            .flatMap { recommendationGenreKeywords(it) }.distinct()
+        val trendKeywords = listOf("viral", "trending", "terbaru", "2026", "2025", "hits", "populer")
+        return items.withIndex().sortedWith(
+            compareByDescending<IndexedValue<KaraokeSearchResult>> { indexed ->
+                val item = indexed.value
+                val text = (item.title + " " + item.channelName).lowercase(java.util.Locale.ROOT)
+                var score = 0
+                if (selectedGenre != "Bebas" && selectedKeywords.any { text.contains(it) }) score += 100
+                if (avatarPriority.any { text.contains(it) }) score += 12
+                if (trendKeywords.any { text.contains(it) }) score += 7
+                if (item.matchType == dev.andikune.iokorokorotv.youtube.MatchType.KARAOKE) score += 6
+                if (text.contains("karaoke") || text.contains("minus one")) score += 4
+                score
+            }.thenBy { indexed -> indexed.index }
+        ).map { it.value }.distinctBy { it.videoId }
     }
 
     private fun showSection(index: Int) {
@@ -1147,8 +1423,11 @@ class MainActivity : Activity() {
     }
 
     private fun loadRecommendations(retry: Boolean = false) {
-        if (recommendationsLoading || (recommendationsLoaded && !retry)) return
-        if (retry) recommendationsLoaded = false
+        if ((recommendationsLoading && !retry) || (recommendationsLoaded && !retry)) return
+        if (retry) {
+            recommendationsLoaded = false
+            recommendationsLoading = false
+        }
         recommendationsLoading = true
         recommendationContainer?.let { container ->
             container.removeAllViews()
@@ -1156,13 +1435,18 @@ class MainActivity : Activity() {
                 setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
             })
         }
-        recommendationProvider.searchRecommendations("lagu karaoke populer Indonesia") { result, isFinal ->
+        val recommendationQuery = if (selectedGenre == "Bebas") {
+            "lagu karaoke populer Indonesia viral terbaru"
+        } else {
+            "karaoke $selectedGenre populer Indonesia viral terbaru"
+        }
+        recommendationProvider.searchRecommendations(recommendationQuery) { result, isFinal ->
             runOnUiThread {
                 if (activityDestroyed || isFinishing) return@runOnUiThread
                 recommendationsLoading = !isFinal
                 result.onSuccess { items ->
                     if (items.isNotEmpty()) {
-                        recommendationItems = items
+                        recommendationItems = rankRecommendations(items)
                         recommendationsLoaded = true
                     } else if (isFinal) {
                         recommendationsLoaded = false
@@ -2463,3 +2747,156 @@ private class KoroGearIconView(context: android.content.Context) : View(context)
         canvas.drawCircle(center, center, side * 0.105f, gearPaint)
     }
 }
+
+/** Native equivalent of NSiO's continuously moving avatar glow frame. */
+private class AvatarGlowFrame(
+    context: android.content.Context,
+    private val tint: Int
+) : FrameLayout(context) {
+    private val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 2500L
+        repeatCount = android.animation.ValueAnimator.INFINITE
+        interpolator = android.view.animation.LinearInterpolator()
+        addUpdateListener { invalidate() }
+    }
+    private val broadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 8f
+        color = tint
+        alpha = 100
+        maskFilter = android.graphics.BlurMaskFilter(11f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+    }
+    private val nearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        color = tint
+        alpha = 190
+        maskFilter = android.graphics.BlurMaskFilter(5f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+    }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = android.graphics.RectF()
+    private val path = Path()
+
+    init {
+        setWillNotDraw(false)
+        clipChildren = false
+        clipToPadding = false
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        setPadding(2, 2, 2, 2)
+        background = GradientDrawable().apply {
+            setColor(KoroTheme.surfaceRaised)
+            cornerRadius = 18f
+            setStroke(1, 0x557D8AA5)
+        }
+        elevation = 5f
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!animator.isStarted) animator.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        animator.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (width <= 0 || height <= 0) return
+        val inset = 4f
+        rect.set(inset, inset, width - inset, height - inset)
+        val radius = 18f
+        canvas.drawRoundRect(rect, radius, radius, broadPaint)
+        canvas.drawRoundRect(rect, radius, radius, nearPaint)
+        path.reset()
+        path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+        val measure = android.graphics.PathMeasure(path, false)
+        val length = measure.length
+        if (length <= 0f) return
+        val phase = animator.animatedValue as? Float ?: 0f
+        val highlight = Color.rgb(
+            (Color.red(tint) + 45).coerceAtMost(255),
+            (Color.green(tint) + 45).coerceAtMost(255),
+            (Color.blue(tint) + 45).coerceAtMost(255)
+        )
+        val point = FloatArray(2)
+        for (index in 0 until 20) {
+            val progress = (phase - index / 20f * 0.34f + 1f) % 1f
+            measure.getPosTan(progress * length, point, null)
+            val strength = 1f - index / 20f
+            val radiusDot = 5f * (0.4f + 0.6f * strength)
+            dotPaint.shader = android.graphics.RadialGradient(
+                point[0], point[1], radiusDot,
+                intArrayOf(
+                    (strength * 255).toInt().coerceIn(0, 255).let { (it shl 24) or (highlight and 0x00FFFFFF) },
+                    (strength * 150).toInt().coerceIn(0, 150).let { (it shl 24) or (tint and 0x00FFFFFF) },
+                    Color.TRANSPARENT
+                ),
+                floatArrayOf(0f, 0.48f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(point[0], point[1], radiusDot, dotPaint)
+        }
+    }
+}
+
+/** Small vector avatar illustrations avoid remote-image loading in the startup dialog. */
+private class AvatarIllustrationView(
+    context: android.content.Context,
+    private val kind: String
+) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val blue = Color.rgb(111, 183, 255)
+        val pink = Color.rgb(255, 157, 202)
+        val lavender = Color.rgb(199, 174, 255)
+        val mint = Color.rgb(133, 229, 190)
+
+        fun person(centerX: Float, scale: Float, color: Int, hairColor: Int) {
+            val headRadius = w * 0.13f * scale
+            val headY = h * 0.32f
+            paint.color = color
+            canvas.drawCircle(centerX, headY, headRadius, paint)
+            paint.color = hairColor
+            canvas.drawArc(
+                centerX - headRadius, headY - headRadius,
+                centerX + headRadius, headY + headRadius,
+                180f, 180f, true, paint
+            )
+            paint.color = color
+            val bodyWidth = w * 0.34f * scale
+            val bodyTop = headY + headRadius * 0.72f
+            val bodyRect = android.graphics.RectF(
+                centerX - bodyWidth / 2f, bodyTop,
+                centerX + bodyWidth / 2f, h * 0.91f
+            )
+            canvas.drawRoundRect(bodyRect, bodyWidth * 0.38f, bodyWidth * 0.38f, paint)
+        }
+
+        when (kind) {
+            "pasangan" -> {
+                person(w * 0.34f, 0.88f, pink, Color.rgb(116, 75, 104))
+                person(w * 0.68f, 0.88f, blue, Color.rgb(54, 83, 128))
+                paint.color = lavender
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = w * 0.045f
+                canvas.drawCircle(w * 0.5f, h * 0.57f, w * 0.075f, paint)
+                paint.style = Paint.Style.FILL
+            }
+            "grup" -> {
+                person(w * 0.25f, 0.66f, mint, Color.rgb(59, 116, 102))
+                person(w * 0.5f, 0.82f, lavender, Color.rgb(102, 79, 145))
+                person(w * 0.75f, 0.66f, blue, Color.rgb(54, 83, 128))
+            }
+            "cewek" -> person(w * 0.5f, 1f, pink, Color.rgb(151, 79, 121))
+            else -> person(w * 0.5f, 1f, blue, Color.rgb(54, 83, 128))
+        }
+    }
+}
+
