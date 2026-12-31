@@ -2,6 +2,7 @@ package dev.andikune.iokorokorotv.playback
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.view.SurfaceView
 import com.google.android.exoplayer2.C
 import com.google.android.exoplayer2.DefaultLoadControl
@@ -45,7 +46,7 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
 
     private val prefetcher = PlaybackPrefetcher(
         appContext,
-        { networkAvailable() },
+        { networkPrefetchLimit() },
         {
             player.playbackState == Player.STATE_READY &&
                 player.bufferedPosition - player.currentPosition >= PREFETCH_BUFFER_GUARD_MS
@@ -111,10 +112,39 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
         prefetcher.cancel()
     }
 
-    private fun networkAvailable(): Boolean {
+    /**
+     * Estimate safe background-prefetch capacity from the active transport's
+     * advertised downstream bandwidth. Wi-Fi and cellular are both supported;
+     * slow or unavailable links reserve all bandwidth for the foreground player.
+     */
+    private fun networkPrefetchLimit(): Int {
         val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return false
-        return try { manager.activeNetworkInfo?.isConnected == true } catch (_: SecurityException) { false }
+            ?: return 0
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                val network = manager.activeNetwork ?: return 0
+                val capabilities = manager.getNetworkCapabilities(network) ?: return 0
+                val connected = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (!connected) return 0
+                val wifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                val cellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                if (!wifi && !cellular) return 0
+                val downstreamKbps = capabilities.linkDownstreamBandwidthKbps
+                when {
+                    downstreamKbps >= FAST_NETWORK_KBPS -> 2
+                    downstreamKbps >= NORMAL_NETWORK_KBPS -> 1
+                    else -> 0
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                if (manager.activeNetworkInfo?.isConnected == true) 1 else 0
+            }
+        } catch (_: SecurityException) {
+            0
+        } catch (_: RuntimeException) {
+            0
+        }
     }
 
     override fun pause() { player.playWhenReady = false }
@@ -142,6 +172,8 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
 
     companion object {
         private const val PREFETCH_BUFFER_GUARD_MS = 8_000L
+        private const val NORMAL_NETWORK_KBPS = 2_000
+        private const val FAST_NETWORK_KBPS = 8_000
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36 iOKoro-KoroTV"
     }
