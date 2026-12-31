@@ -2908,38 +2908,44 @@ private class AvatarGlowFrame(
         val pathLength = pathMeasure.length
         if (pathLength <= 0f) return
 
-        // Match NSiO: 30 moving points, a 34% trail, and four radial color stops.
+        // Dua ring terpisah: putih dan lavender, masing-masing memiliki trail sendiri.
         val phase = animator.animatedValue as? Float ?: 0f
         val dotCount = 30
         val tailLength = 0.34f
-        for (index in 0 until dotCount) {
-            val t = phase - (index.toFloat() / dotCount) * tailLength
-            val progress = ((t % 1f) + 1f) % 1f
-            pathMeasure.getPosTan(progress * pathLength, point, null)
+        val rings = arrayOf(
+            Triple(0f, white, lavender),
+            Triple(0.5f, lavender, white)
+        )
+        for ((ringOffset, ringColor, highlightColor) in rings) {
+            for (index in 0 until dotCount) {
+                val t = phase + ringOffset - (index.toFloat() / dotCount) * tailLength
+                val progress = ((t % 1f) + 1f) % 1f
+                pathMeasure.getPosTan(progress * pathLength, point, null)
 
-            val linear = 1f - index.toFloat() / dotCount
-            val alpha = (linear * linear * 0.88f + linear * 0.12f).coerceIn(0f, 1f)
-            val radiusDot = dp(8f) * (0.42f + 0.58f * linear)
-            val whiteAlpha = (alpha * 255f).toInt().coerceIn(0, 255)
-            val lavenderAlpha = (alpha * 0.82f * 255f).toInt().coerceIn(0, 255)
-            val softWhiteAlpha = (alpha * 0.28f * 255f).toInt().coerceIn(0, 255)
+                val linear = 1f - index.toFloat() / dotCount
+                val alpha = (linear * linear * 0.88f + linear * 0.12f).coerceIn(0f, 1f)
+                val radiusDot = dp(7f) * (0.42f + 0.58f * linear)
+                val coreAlpha = (alpha * 255f).toInt().coerceIn(0, 255)
+                val highlightAlpha = (alpha * 0.48f * 255f).toInt().coerceIn(0, 255)
+                val softAlpha = (alpha * 0.16f * 255f).toInt().coerceIn(0, 255)
 
-            dotPaint.shader = android.graphics.RadialGradient(
-                point[0], point[1], radiusDot,
-                intArrayOf(
-                    (whiteAlpha shl 24) or (white and 0x00FFFFFF),
-                    (lavenderAlpha shl 24) or (lavender and 0x00FFFFFF),
-                    (softWhiteAlpha shl 24) or (white and 0x00FFFFFF),
-                    0x00B8A6FF
-                ),
-                floatArrayOf(0f, 0.32f, 0.72f, 1f),
-                android.graphics.Shader.TileMode.CLAMP
-            )
-            dotPaint.maskFilter = android.graphics.BlurMaskFilter(
-                radiusDot * 0.55f,
-                android.graphics.BlurMaskFilter.Blur.NORMAL
-            )
-            canvas.drawCircle(point[0], point[1], radiusDot, dotPaint)
+                dotPaint.shader = android.graphics.RadialGradient(
+                    point[0], point[1], radiusDot,
+                    intArrayOf(
+                        (coreAlpha shl 24) or (ringColor and 0x00FFFFFF),
+                        (highlightAlpha shl 24) or (highlightColor and 0x00FFFFFF),
+                        (softAlpha shl 24) or (ringColor and 0x00FFFFFF),
+                        0x00000000
+                    ),
+                    floatArrayOf(0f, 0.38f, 0.76f, 1f),
+                    android.graphics.Shader.TileMode.CLAMP
+                )
+                dotPaint.maskFilter = android.graphics.BlurMaskFilter(
+                    radiusDot * 0.5f,
+                    android.graphics.BlurMaskFilter.Blur.NORMAL
+                )
+                canvas.drawCircle(point[0], point[1], radiusDot, dotPaint)
+            }
         }
         dotPaint.shader = null
         dotPaint.maskFilter = null
