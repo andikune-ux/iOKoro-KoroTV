@@ -106,6 +106,7 @@ class MainActivity : Activity() {
     private var voiceSearchPending = false
     private var selectedAvatar = "Cowok"
     private var selectedGenre = "Bebas"
+    private var startupSelectionCompleted = false
     private var focusActivityListener: android.view.ViewTreeObserver.OnGlobalFocusChangeListener? = null
     @Volatile private var activityDestroyed = false
     private var downloadReceiverRegistered = false
@@ -154,11 +155,15 @@ class MainActivity : Activity() {
         super.onResume()
         registerDownloadReceiver()
         restoreDownloadProgress(showTerminalPopup = false)
-        // Jangan bangun ulang halaman pada setiap onResume().
-        // Callback pencarian yang masih berjalan harus tetap menunjuk ke tampilan aktif.
-        if (::updateChecker.isInitialized) updateChecker.check()
+        // Pemeriksaan OTA dimulai setelah pengguna menyelesaikan pilihan avatar dan genre.
+        // Saat kembali dari latar belakang, interval enam jam tetap dihormati.
+        if (::updateChecker.isInitialized && startupSelectionCompleted) updateChecker.onAppForeground()
     }
 
+    override fun onPause() {
+        if (::updateChecker.isInitialized) updateChecker.onAppBackground()
+        super.onPause()
+    }
 
     @Suppress("DEPRECATION")
     private fun registerDownloadReceiver() {
@@ -1102,10 +1107,13 @@ class MainActivity : Activity() {
                             .putString(KEY_SELECTED_GENRE, selectedGenre)
                             .apply()
                         dialog.dismiss()
+                        startupSelectionCompleted = true
                         recommendationScrollY = 0
                         recommendationFocusedVideoId = null
                         recommendationsLoading = false
                         loadRecommendations(retry = true)
+                        // Jalankan pemeriksaan pertama setelah popup pemilihan awal selesai.
+                        updateChecker.onAppForeground()
                     }
                 }
                 bindPopupFocusOutline(tile, 12)
