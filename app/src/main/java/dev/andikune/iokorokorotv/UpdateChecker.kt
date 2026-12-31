@@ -51,7 +51,7 @@ class UpdateChecker(private val activity: Activity) {
             }
             mainHandler.post {
                 isChecking = false
-                if (activity.isFinishing || activity.isDestroyed) return@post
+                if (activity.isFinishing) return@post
                 result.onSuccess { release ->
                     mainHandler.removeCallbacks(retryCheckRunnable)
                     val current = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "0"
@@ -286,7 +286,11 @@ class UpdateChecker(private val activity: Activity) {
     }
 
     private fun toast(message: String) = Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
-    fun shutdown() { executor.shutdownNow() }
+    fun shutdown() {
+        appVisible = false
+        mainHandler.removeCallbacks(retryCheckRunnable)
+        executor.shutdownNow()
+    }
     private data class ReleaseInfo(val version: String, val name: String, val notes: String, val downloadUrl: String)
 
     companion object {
