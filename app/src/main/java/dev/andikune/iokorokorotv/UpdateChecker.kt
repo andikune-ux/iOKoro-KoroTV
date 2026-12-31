@@ -141,10 +141,20 @@ class UpdateChecker(private val activity: Activity) {
             return
         }
         try {
-            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.updates", file)
+            val apkFile = file.canonicalFile
+            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.updates", apkFile)
             val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-                data = uri
+                setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = android.content.ClipData.newUri(
+                    activity.contentResolver,
+                    apkFile.name,
+                    uri
+                )
+            }
+            if (intent.resolveActivity(activity.packageManager) == null) {
+                toast("Pemasang APK tidak tersedia di perangkat ini.")
+                return
             }
             activity.startActivity(intent)
         } catch (error: Exception) { toast("Tidak dapat membuka pemasang APK: ${error.message ?: "kesalahan"}") }
