@@ -23,8 +23,11 @@ class UpdateChecker(private val activity: Activity) {
     private var pendingNotificationRelease: ReleaseInfo? = null
 
     fun onAppForeground() {
+        // Setiap transisi kembali ke foreground wajib memeriksa GitHub,
+        // tanpa dibatasi interval enam jam.
+        if (appVisible) return
         appVisible = true
-        check()
+        check(force = true)
     }
 
     fun onAppBackground() {
