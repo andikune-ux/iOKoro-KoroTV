@@ -30,8 +30,14 @@ class UpdateDownloadService : Service() {
                 cancelled = true
                 synchronized(pauseLock) { pauseLock.notifyAll() }
                 currentConnection?.disconnect()
-                publishState(STATE_CANCELLED, message = "Unduhan dibatalkan")
-                return START_STICKY
+                if (worker?.isAlive != true) {
+                    publishState(STATE_CANCELLED, message = "Unduhan dibatalkan")
+                    (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+                        .notify(NOTIFICATION_ID, notification("Unduhan dibatalkan", 0, false))
+                    stopForeground(false)
+                    stopSelf(startId)
+                }
+                return START_NOT_STICKY
             }
         }
         val url = intent?.getStringExtra(EXTRA_URL)
@@ -92,11 +98,21 @@ class UpdateDownloadService : Service() {
                             }
                         }
                         output.fd.sync()
+                        if (cancelled) throw InterruptedException("Unduhan dibatalkan.")
+                        if (total > 0L && downloaded != total) {
+                            throw IllegalStateException("Ukuran unduhan tidak sesuai dengan ukuran file dari server.")
+                        }
                         val percent = if (total > 0) 100 else 0
                         publishState(STATE_DOWNLOADING, version, name, downloaded, total, percent, 0f, 0L, "Memverifikasi APK")
                     }
                 }
                 if (!temporary.exists() || temporary.length() <= 0L) throw IllegalStateException("File APK kosong.")
+                val apkInfo = packageManager.getPackageArchiveInfo(temporary.absolutePath, 0)
+                    ?: throw IllegalStateException("File unduhan bukan APK yang valid atau rusak.")
+                if (apkInfo.packageName != packageName) {
+                    throw IllegalStateException("Paket APK tidak cocok dengan aplikasi iOKoro-KoroTV.")
+                }
+                if (cancelled) throw InterruptedException("Unduhan dibatalkan.")
                 if (destination.exists() && !destination.delete()) throw IllegalStateException("APK lama tidak dapat diganti.")
                 if (!temporary.renameTo(destination)) throw IllegalStateException("Gagal menyimpan APK final.")
                 (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification("Unduhan selesai: $name", 100, false))
@@ -105,6 +121,8 @@ class UpdateDownloadService : Service() {
                 if (cancelled || error is InterruptedException) {
                     temporary.delete()
                     publishState(STATE_CANCELLED, version, name, 0, 0, 0, 0f, 0L, "Unduhan dibatalkan")
+                    (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+                        .notify(NOTIFICATION_ID, notification("Unduhan dibatalkan", 0, false))
                 } else {
                     temporary.delete()
                     (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification("Unduhan gagal: ${error.message ?: "kesalahan"}", 0, false))
