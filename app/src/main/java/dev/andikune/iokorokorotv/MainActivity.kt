@@ -102,6 +102,7 @@ class MainActivity : Activity() {
     private var lastBackPressAt = 0L
     private var searchGeneration = 0
     private var playbackRequestGeneration = 0
+    private var prefetchGeneration = 0
     private var activeSearchInput: EditText? = null
     private var voiceSearchPending = false
     private var selectedAvatar = "Cowok"
@@ -592,6 +593,7 @@ class MainActivity : Activity() {
 
     private fun refreshQueueUi() {
         playerPanel.setUpcomingQueue(database.getQueue())
+        scheduleUpcomingPrefetch()
         refreshUpcomingVideoPreview()
         if (activeSection == 1) showQueue()
     }
@@ -1946,11 +1948,44 @@ class MainActivity : Activity() {
                     database.recordPlayback(item.videoId, stream.title, stream.channelName)
                     refreshUpcomingVideoPreview()
                     playResolvedStream(item, stream, requestId, 0)
+                    scheduleUpcomingPrefetch()
                 }.onFailure { error ->
                     playerPanel.showError(error.message ?: "Alamat stream video tidak dapat diperoleh.")
                 }
             }
         }
+    }
+
+    /**
+     * Resolve and warm at most two upcoming queue entries. NewPipe resolution is
+     * deliberately sequential because its resolver owns a single cancellable task.
+     */
+    private fun scheduleUpcomingPrefetch() {
+        if (activityDestroyed || isFinishing || !::playerPanel.isInitialized) return
+        val generation = ++prefetchGeneration
+        playerPanel.cancelPrefetch()
+        val upcoming = database.getQueue().take(2)
+        if (upcoming.isEmpty()) return
+
+        val resolvedStreams = ArrayList<dev.andikune.iokorokorotv.youtube.ResolvedKaraokeStream>(2)
+        fun resolveAt(index: Int) {
+            if (generation != prefetchGeneration || activityDestroyed || isFinishing) return
+            if (index >= upcoming.size) {
+                if (generation == prefetchGeneration && !activityDestroyed && !isFinishing) {
+                    playerPanel.prefetchUpcoming(resolvedStreams)
+                }
+                return
+            }
+            val item = upcoming[index]
+            karaokeProvider.resolve(item.videoId) { result ->
+                runOnUiThread {
+                    if (generation != prefetchGeneration || activityDestroyed || isFinishing) return@runOnUiThread
+                    result.onSuccess { resolvedStreams.add(it) }
+                    resolveAt(index + 1)
+                }
+            }
+        }
+        resolveAt(0)
     }
 
     private fun playResolvedStream(
@@ -2764,6 +2799,8 @@ class MainActivity : Activity() {
         downloadDialog?.dismiss()
         searchGeneration++
         playbackRequestGeneration++
+        prefetchGeneration++
+        if (::playerPanel.isInitialized) playerPanel.cancelPrefetch()
         karaokeProvider.shutdown()
         thumbnailExecutor.shutdownNow()
         thumbnailMemoryCache.evictAll()
