@@ -55,7 +55,7 @@ class UpdateChecker(private val activity: Activity) {
                     val current = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "0"
                     if (compareVersions(release.version, current) > 0) {
                         val skippedVersion = prefs.getString(KEY_SKIPPED_VERSION, null)
-                        if (skippedVersion != release.version) {
+                        if (release.isForceUpdate || skippedVersion != release.version) {
                             showUpdateDialog(release, findDownloadedApk(release.version))
                         }
                     } else {
