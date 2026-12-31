@@ -303,6 +303,64 @@ class PersistentPlayerPanel(
             addView(detailsPanel, LayoutParams(-1, -2))
         }
 
+        // Watermark berada di dalam videoFrame agar tetap tampil pada mode biasa
+        // maupun fullscreen, termasuk saat kontrol pemutar disembunyikan.
+        val watermarkIconSize = ui.dp(if (ui.isCompactPhone) 22 else 30)
+        val watermarkText = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(context).apply {
+                text = "iOKoro-KoroTV"
+                textSize = ui.sp(if (ui.isCompactPhone) 9f else 11f)
+                setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD
+                includeFontPadding = false
+                maxLines = 1
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            addView(TextView(context).apply {
+                text = "Build app by andikune-ux"
+                textSize = ui.sp(if (ui.isCompactPhone) 6.5f else 8f)
+                setTextColor(0xFFE0E3EE.toInt())
+                includeFontPadding = false
+                maxLines = 1
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+        val watermark = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ui.dp(5), ui.dp(4), ui.dp(7), ui.dp(4))
+            setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xA6101726.toInt())
+                cornerRadius = ui.dp(8).toFloat()
+                setStroke(ui.dp(1), 0x335E6D89)
+            })
+            isFocusable = false
+            isFocusableInTouchMode = false
+            isClickable = false
+            isLongClickable = false
+            alpha = 0.92f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageDrawable(context.packageManager.getApplicationIcon(context.packageName))
+                isFocusable = false
+                contentDescription = null
+            }, LayoutParams(watermarkIconSize, watermarkIconSize).apply {
+                rightMargin = ui.dp(5)
+            })
+            addView(watermarkText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+        videoFrame.addView(watermark, FrameLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START
+        ).apply {
+            leftMargin = ui.dp(if (ui.isCompactPhone) 7 else 12)
+            topMargin = ui.dp(if (ui.isCompactPhone) 7 else 12)
+        })
+
         upcomingQueuePanel.addView(TextView(context).apply {
             text = "ANTRIAN BERIKUTNYA"
             textSize = ui.sp(if (ui.isCompactPhone) 10f else 12f)
