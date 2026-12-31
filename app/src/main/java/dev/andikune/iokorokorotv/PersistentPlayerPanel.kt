@@ -322,7 +322,7 @@ class PersistentPlayerPanel(
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             addView(TextView(context).apply {
                 text = "Build app by andikune-ux"
-                textSize = ui.sp(if (ui.isCompactPhone) 4.5f else 5.5f)
+                textSize = ui.sp(if (ui.isCompactPhone) 3f else 4f)
                 setTextColor(0xFFE0E3EE.toInt())
                 includeFontPadding = false
                 maxLines = 1
