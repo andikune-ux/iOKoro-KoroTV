@@ -896,11 +896,7 @@ class MainActivity : Activity() {
             val avatarIcon = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "Ikon avatar $title"
-                setImageDrawable(VectorDrawableCompat.create(resources, avatarIconRes, theme))
-                androidx.core.widget.ImageViewCompat.setImageTintList(
-                    this,
-                    android.content.res.ColorStateList.valueOf(tint)
-                )
+                setImageResource(avatarIconRes)
             }
             val glow = AvatarGlowFrame(this).apply {
                 addView(avatarIcon, FrameLayout.LayoutParams(
