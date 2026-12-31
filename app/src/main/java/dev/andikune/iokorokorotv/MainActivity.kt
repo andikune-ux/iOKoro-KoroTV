@@ -997,7 +997,7 @@ class MainActivity : Activity() {
                     isFocusableInTouchMode = true
                     isClickable = true
                     setPadding(ui.dp(3), ui.dp(4), ui.dp(3), ui.dp(4))
-                    setBackgroundDrawable(focusBackground(
+                    setBackgroundDrawable(rounded(
                         if (genre == selectedGenre) KoroTheme.accentPressed else KoroTheme.surfaceRaised, 12
                     ))
                     contentDescription = "Pilih genre $genre"
