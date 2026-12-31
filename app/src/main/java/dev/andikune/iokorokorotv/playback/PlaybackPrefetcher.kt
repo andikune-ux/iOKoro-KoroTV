@@ -18,7 +18,7 @@ import java.util.ArrayDeque
  */
 internal class PlaybackPrefetcher(
     context: Context,
-    private val canUseNetwork: () -> Boolean,
+    private val prefetchLimit: () -> Int,
     private val foregroundHasBuffer: () -> Boolean
 ) {
     private val appContext = context.applicationContext
@@ -56,7 +56,12 @@ internal class PlaybackPrefetcher(
 
     private fun startNext() {
         if (preloader != null || pending.isEmpty()) return
-        if (!canUseNetwork()) {
+        if (pending.size > prefetchLimit().coerceIn(0, MAX_PREFETCH_ITEMS)) {
+            while (pending.size > prefetchLimit().coerceIn(0, MAX_PREFETCH_ITEMS)) pending.removeLast()
+            if (pending.isEmpty()) return
+        }
+        val allowedItems = prefetchLimit().coerceIn(0, MAX_PREFETCH_ITEMS)
+        if (allowedItems == 0) {
             scheduleRetry(NETWORK_RETRY_DELAY_MS)
             return
         }
