@@ -182,3 +182,5 @@ jobs:
           path: release-apk/*
           if-no-files-found: error
           retention-days: 14
+
+# Trigger validasi OTA setelah pemasangan rilis pusat v0.1.82.
