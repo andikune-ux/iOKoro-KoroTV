@@ -214,6 +214,6 @@ class UpdateDownloadService : Service() {
         const val KEY_UPDATED = "updated"
         private const val CHANNEL_ID = "iokoro_update_download"
         private const val NOTIFICATION_ID = 7402
-        private const val TRUSTED_PREFIX = "https://github.com/andikune-ux/iOKoro-KoroTV/releases/download/"
+        private const val TRUSTED_PREFIX = "https://github.com/andikune-ux/dev.andikune-apps/releases/download/iokoro-v."
     }
 }
