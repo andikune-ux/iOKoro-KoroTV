@@ -1,5 +1,6 @@
 package dev.andikune.iokorokorotv.playback
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -58,6 +59,8 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val connectivityManager =
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    // NetworkCallback is API 21+, and registration is deliberately guarded by SDK_INT >= 24.
+    @SuppressLint("NewApi")
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         private fun notifyPrefetcher() {
             mainHandler.post { prefetcher.onNetworkChanged() }
