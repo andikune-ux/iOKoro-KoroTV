@@ -126,21 +126,21 @@ class UpdateChecker(private val activity: Activity) {
                 .filter { release ->
                     !release.optBoolean("draft", false) &&
                         !release.optBoolean("prerelease", false) &&
-                        release.optString("tag_name").startsWith("v")
+                        release.optString("tag_name").startsWith("iokoro-v.")
                 }
                 .mapNotNull { release ->
-                    val version = release.optString("tag_name").removePrefix("v").trim()
+                    val version = release.optString("tag_name").removePrefix("iokoro-v.").trim()
                     if (parseVersion(version) == null) null else release
                 }
             val latest = stableReleases.maxWithOrNull { left, right ->
                 compareVersions(
-                    left.optString("tag_name").removePrefix("v"),
-                    right.optString("tag_name").removePrefix("v")
+                    left.optString("tag_name").removePrefix("iokoro-v."),
+                    right.optString("tag_name").removePrefix("iokoro-v.")
                 )
             } ?: throw IllegalStateException("Belum ada rilis stabil dengan format versi yang valid.")
 
             val tag = latest.optString("tag_name")
-            val version = tag.removePrefix("v").trim()
+            val version = tag.removePrefix("iokoro-v.").trim()
             val assets = latest.optJSONArray("assets") ?: throw IllegalStateException("APK rilis tidak ditemukan.")
             val apks = (0 until assets.length())
                 .mapNotNull { assets.optJSONObject(it) }
@@ -342,8 +342,8 @@ class UpdateChecker(private val activity: Activity) {
     companion object {
         const val REQUEST_STORAGE = 7401
         const val REQUEST_NOTIFICATIONS = 7402
-        private const val RELEASE_API = "https://api.github.com/repos/andikune-ux/iOKoro-KoroTV/releases?per_page=100"
-        private const val TRUSTED_DOWNLOAD_PREFIX = "https://github.com/andikune-ux/iOKoro-KoroTV/releases/download/"
+        private const val RELEASE_API = "https://api.github.com/repos/andikune-ux/dev.andikune-apps/releases?per_page=100"
+        private const val TRUSTED_DOWNLOAD_PREFIX = "https://github.com/andikune-ux/dev.andikune-apps/releases/download/iokoro-v."
         private const val PREFS = "iokoro_update_preferences"
         private const val KEY_LAST_CHECK = "last_check"
         private const val KEY_SKIPPED_VERSION = "skipped_version"
