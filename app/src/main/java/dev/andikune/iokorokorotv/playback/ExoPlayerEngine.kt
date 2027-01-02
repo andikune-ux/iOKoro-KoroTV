@@ -182,6 +182,7 @@ class ExoPlayerEngine(context: Context) : PlaybackEngine {
         player.stop()
         player.clearMediaItems()
     }
+    @SuppressLint("NewApi")
     override fun release() {
         if (networkCallbackRegistered) {
             try {
